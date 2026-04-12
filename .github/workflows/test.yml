@@ -191,7 +191,7 @@ jobs:
           node-version: 20.19.6
           cache: 'pnpm'
       - name: Install workers-sdk dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install
 
       - name: Download workerd binary
         uses: actions/download-artifact@v8
