@@ -1,0 +1,96 @@
+name: Cache proof
+
+# A pull request from a fork of cloudflare/workerd gets no OIDC token, so its x64 Linux jobs build on
+# their runners with the runner flags in test.yml, against a remote cache that nothing warms. This
+# measures how much a job on the base branch that builds with those flags and writes the remote cache
+# speeds up a pull request's build of the same flags.
+#
+# A push to cache-proof/base whose head commit message contains [warm] stands in for the proposed
+# warming job on main: it builds and writes the cache. A pull request into cache-proof/base stands in
+# for a fork's pull request: it reads the cache and writes nothing. The remote cache is bazel-remote
+# running in the job, its store carried between jobs in the GitHub Actions cache, which a pull
+# request may restore from its base branch.
+
+on:
+  push:
+    branches: [cache-proof/base]
+  pull_request:
+    branches: [cache-proof/base]
+
+# No id-token: write, so the job has no OIDC token, like a fork's pull request.
+permissions:
+  contents: read
+
+env:
+  TARGET: //src/workerd/server:workerd
+  # test-linux's runner flags (test.yml runner_extra_bazel_args, after --config=ci). The empty
+  # --disk_cache saves the runner's disk and changes no action key.
+  FLAGS: --config=ci --config=ci-test --config=ci-linux --disk_cache=
+
+jobs:
+  build:
+    if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, '[warm]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          show-progress: false
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost /usr/share/swift
+          sudo mkdir -p /mnt/bazel && sudo chown "$(id -u):$(id -g)" /mnt/bazel
+          df -h / /mnt
+      - name: Restore the remote cache's store
+        id: restore
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/bazel-remote
+          key: bazel-remote-${{ github.sha }}
+          restore-keys: bazel-remote-
+      - name: Start bazel-remote
+        run: |
+          mkdir -p ~/bazel-remote
+          docker run -d --name bazel-remote -u "$(id -u):$(id -g)" -v ~/bazel-remote:/data -p 9090:8080 \
+            buchgr/bazel-remote-cache:v2.6.4@sha256:10285c1183e606679eb450b725c2495c055a45eb532a6c80f6b6f9771f6d2f67 \
+            --max_size=5
+          for i in $(seq 30); do curl -fs http://localhost:9090/status && break; sleep 1; done
+          du -ms ~/bazel-remote
+      - name: Configure Bazel as _bazel.yml does for a runner build
+        run: |
+          mkdir -p .local
+          {
+            echo "startup --noexperimental_remote_repo_contents_cache"
+            echo "startup --output_base=/mnt/bazel/output-base"
+          } > .local/bazelrc
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # A fork's pull request can't write the cache.
+            echo "UPLOAD=--noremote_upload_local_results" >> "$GITHUB_ENV"
+          fi
+      - name: Setup Runner
+        uses: ./.github/actions/setup-runner
+        with:
+          GOOGLESOURCE_COOKIE: ''
+      - name: Bazel build
+        shell: bash
+        run: bazel build --remote_cache=http://localhost:9090 $UPLOAD $FLAGS $TARGET 2>&1 | tee build.log
+      - name: Report
+        if: always()
+        run: |
+          bazel shutdown || true
+          docker stop bazel-remote || true
+          {
+            echo "### ${GITHUB_EVENT_NAME} ${GITHUB_SHA::9}"
+            echo "Restored: ${{ steps.restore.outputs.cache-matched-key || 'none' }}"
+            echo '```'
+            sed 's/\x1b\[[0-9;]*m//g' build.log | grep -E "INFO: (Elapsed time|[0-9]+ processes)" || true
+            du -ms ~/bazel-remote
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Save the remote cache's store
+        if: github.event_name == 'push'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/bazel-remote
+          key: bazel-remote-${{ github.sha }}
