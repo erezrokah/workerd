@@ -1,0 +1,38 @@
+name: CI experiments (fork only)
+
+on:
+  push:
+    branches: ['exp/**']
+  pull_request:
+
+permissions:
+  contents: read
+  actions: write
+  id-token: write
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          # EXP_OS_BEGIN
+          - { name: macOS, arch: ARM64, image: macos-26, use_lld: true }
+          - { name: linux-arm, arch: ARM64, image: ubuntu-24.04-arm }
+          - { name: windows, arch: X64, image: windows-2025 }
+          # EXP_OS_END
+    name: exp (${{ matrix.os.name }})
+    uses: ./.github/workflows/_bazel.yml
+    with:
+      image: ${{ matrix.os.image }}
+      os_name: ${{ matrix.os.name }}
+      arch_name: ${{ matrix.os.arch }}
+      suffix: ''
+      # The salt changes every test action's key and no build action's, so every test runs.
+      extra_bazel_args: '--config=ci-test --config=ci-${{ matrix.os.name }} --test_env=EXP_SALT=${{ github.run_id }}-${{ github.run_attempt }}'
+      test_target: //...
+      macos_use_lld: ${{ matrix.os.use_lld || false }}
+    secrets:
+      BAZEL_CACHE_KEY: ${{ secrets.BAZEL_CACHE_KEY }}
+      WORKERS_MIRROR_URL: ${{ secrets.WORKERS_MIRROR_URL }}
+      GOOGLESOURCE_COOKIE: ${{ secrets.GOOGLESOURCE_COOKIE }}

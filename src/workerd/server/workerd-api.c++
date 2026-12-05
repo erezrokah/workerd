@@ -50,6 +50,9 @@ using namespace kj_rs;
 
 namespace workerd::server {
 
+// Fork-only CI experiment: changes this file's object code so workerd and its tests rebuild.
+[[gnu::used]] static const char kCiExperimentSalt[] = "ci-experiment-1";
+
 using api::pyodide::PythonConfig;
 
 namespace {

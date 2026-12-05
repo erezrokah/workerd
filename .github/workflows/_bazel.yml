@@ -124,6 +124,7 @@ permissions:
 jobs:
   bazel:
     runs-on: ${{ inputs.image }}
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v7
         with:
@@ -249,19 +250,24 @@ jobs:
         with:
           name: test-logs-${{ inputs.os_name }}-${{ inputs.arch_name }}${{ inputs.suffix }}.zip
           path: bazel-testlogs/**/test.xml
+      - name: 'EXP: P3 candidate, df only'
+        if: always() && runner.os != 'Windows'
+        shell: bash
+        run: |
+          time df -m ~ $GITHUB_WORKSPACE
       - name: Report disk usage (in MB)
         if: always() && runner.os != 'Windows'
         shell: bash
         run: |
-          BAZEL_OUTPUT_BASE=$(bazel info output_base)
-          BAZEL_REPOSITORY_CACHE=$(bazel info repository_cache)
+          time BAZEL_OUTPUT_BASE=$(bazel info output_base)
+          time BAZEL_REPOSITORY_CACHE=$(bazel info repository_cache)
           echo "Bazel cache usage statistics"
           shopt -s nullglob  # a bazelflare job building on its runner has no disk cache
-          du -ms -t 1 ~/bazel-disk-cache/* $BAZEL_REPOSITORY_CACHE
+          time du -ms -t 1 ~/bazel-disk-cache/* $BAZEL_REPOSITORY_CACHE
           echo "Bazel output usage statistics"
-          du -ms -t 1 $BAZEL_OUTPUT_BASE
+          time du -ms -t 1 $BAZEL_OUTPUT_BASE
           echo "Workspace usage statistics"
-          du -ms -t 1 $GITHUB_WORKSPACE
+          time du -ms -t 1 $GITHUB_WORKSPACE
       - name: Report disk usage (in MB)
         if: always() && runner.os == 'Windows'
         shell: pwsh
