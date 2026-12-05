@@ -3878,3 +3878,5 @@ class JsgCatchScope {
 #ifndef JSG_IMPLEMENTATION
 #include <workerd/jsg/type-wrapper.h>
 #endif  // JSG_IMPLEMENTATION
+
+// cache-proof: broad change
