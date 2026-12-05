@@ -1,0 +1,68 @@
+﻿2026-12-05T22:50:09.2136160Z Current runner version: '2.338.2'
+2026-12-05T22:50:09.2150750Z ##[group]Runner Image Provisioner
+2026-12-05T22:50:09.2151250Z Hosted Compute Agent
+2026-12-05T22:50:09.2151700Z Version: 20261111.635
+2026-12-05T22:50:09.2152100Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-05T22:50:09.2152560Z Build Date: 2026-11-11T01:49:01Z
+2026-12-05T22:50:09.2152980Z Worker ID: {303b8665-df46-4120-af05-acdfe9a97818}
+2026-12-05T22:50:09.2153430Z Region: westus
+2026-12-05T22:50:09.2153760Z Cloud: MacCloud
+2026-12-05T22:50:09.2154100Z ##[endgroup]
+2026-12-05T22:50:09.2155000Z ##[group]Operating System
+2026-12-05T22:50:09.2155380Z macOS
+2026-12-05T22:50:09.2155690Z 26.7.2
+2026-12-05T22:50:09.2156000Z 25G332
+2026-12-05T22:50:09.2156380Z ##[endgroup]
+2026-12-05T22:50:09.2156790Z ##[group]Runner Image
+2026-12-05T22:50:09.2157150Z Image: macos-26-arm64
+2026-12-05T22:50:09.2157510Z Version: 20261130.0538.1
+2026-12-05T22:50:09.2158330Z Included Software: https://github.com/actions/runner-images/blob/macos-26-arm64/20261130.0538/images/macos/macos-26-arm64-Readme.md
+2026-12-05T22:50:09.2159360Z Image Release: https://github.com/actions/runner-images/releases/tag/macos-26-arm64%2F20261130.0538
+2026-12-05T22:50:09.2160020Z ##[endgroup]
+2026-12-05T22:50:09.2160750Z ##[group]GITHUB_TOKEN Permissions
+2026-12-05T22:50:09.2162060Z Contents: read
+2026-12-05T22:50:09.2162440Z Metadata: read
+2026-12-05T22:50:09.2162790Z ##[endgroup]
+2026-12-05T22:50:09.2164140Z Secret source: Actions
+2026-12-05T22:50:09.2164690Z Cache mode: write
+2026-12-05T22:50:09.2165110Z Prepare workflow directory
+2026-12-05T22:50:09.2380580Z Prepare all required actions
+2026-12-05T22:50:09.2461050Z Complete job name: lld20 1
+2026-12-05T22:50:09.3102890Z ##[group]Run sw_vers; echo "ImageVersion=$ImageVersion"; brew --version
+2026-12-05T22:50:09.3103620Z [36;1msw_vers; echo "ImageVersion=$ImageVersion"; brew --version[0m
+2026-12-05T22:50:09.3104220Z [36;1mls /opt/homebrew/opt | grep -E '^(llvm|lld|z3)' || true[0m
+2026-12-05T22:50:09.4193560Z shell: /bin/bash -e {0}
+2026-12-05T22:50:09.4194220Z ##[endgroup]
+2026-12-05T22:50:09.4952660Z ProductName:		macOS
+2026-12-05T22:50:09.4953240Z ProductVersion:		26.7.2
+2026-12-05T22:50:09.4953630Z BuildVersion:		25G332
+2026-12-05T22:50:09.4954060Z ImageVersion=20261130.0538.1
+2026-12-05T22:50:09.6222530Z Homebrew 7.0.17
+2026-12-05T22:50:09.6373700Z llvm@20
+2026-12-05T22:50:09.6502550Z ##[group]Run brew install lld@20
+2026-12-05T22:50:09.6503050Z [36;1mbrew install lld@20[0m
+2026-12-05T22:50:09.6503620Z [36;1msudo ln -s -f "$(brew --prefix lld@20)/bin/ld64.lld" /usr/local/bin/ld64.lld[0m
+2026-12-05T22:50:09.6534470Z shell: /bin/bash -e {0}
+2026-12-05T22:50:09.6534880Z env:
+2026-12-05T22:50:09.6535220Z   HOMEBREW_NO_AUTO_UPDATE: 1
+2026-12-05T22:50:09.6535650Z   HOMEBREW_NO_INSTALL_CLEANUP: 1
+2026-12-05T22:50:09.6536040Z ##[endgroup]
+2026-12-05T22:50:11.3978360Z [32m==>[0m [1mDownloading bottle manifests[0m
+2026-12-05T22:50:11.4595520Z ✔︎ Bottle Manifest lld@20 (20.1.8)
+2026-12-05T22:50:11.5405930Z [32m==>[0m [1mFetching downloads for: [32mlld@20[39m[0m
+2026-12-05T22:50:12.9851900Z ✔︎ Bottle lld@20 (20.1.8)
+2026-12-05T22:50:13.0072000Z [34m==>[0m [1mPouring lld@20--20.1.8.arm64_tahoe.bottle.1.tar.gz[0m
+2026-12-05T22:50:14.1849170Z 🍺  /opt/homebrew/Cellar/lld@20/20.1.8: 34 files, 5.5MB
+2026-12-05T22:50:14.2372310Z ##[group]Run /usr/local/bin/ld64.lld --version
+2026-12-05T22:50:14.2372690Z [36;1m/usr/local/bin/ld64.lld --version[0m
+2026-12-05T22:50:14.2373030Z [36;1motool -L "$(readlink /usr/local/bin/ld64.lld)" | grep -i llvm[0m
+2026-12-05T22:50:14.2373620Z [36;1mprintf 'int f(){return 1;}\nint g(){return 1;}\nint main(){return f()-g();}\n' > t.c[0m
+2026-12-05T22:50:14.2374230Z [36;1mclang -O0 t.c -o t -fuse-ld=lld --ld-path=/usr/local/bin/ld64.lld -Wl,--icf=safe[0m
+2026-12-05T22:50:14.2374760Z [36;1m./t && echo LINK_OK[0m
+2026-12-05T22:50:14.2410670Z shell: /bin/bash -e {0}
+2026-12-05T22:50:14.2410920Z ##[endgroup]
+2026-12-05T22:50:14.4706840Z Homebrew LLD 20.1.8
+2026-12-05T22:50:15.0172000Z 	/opt/homebrew/opt/llvm@20/lib/libLLVM.dylib (compatibility version 1.0.0, current version 20.1.8)
+2026-12-05T22:50:15.3246280Z ld64.lld: warning: directory not found for option -L/usr/local/lib
+2026-12-05T22:50:15.3841960Z LINK_OK
+2026-12-05T22:50:15.3913150Z Cleaning up orphan processes

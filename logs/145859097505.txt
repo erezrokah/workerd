@@ -1,0 +1,162 @@
+﻿2026-12-05T22:49:56.5661980Z Current runner version: '2.338.2'
+2026-12-05T22:49:56.5689290Z ##[group]Runner Image Provisioner
+2026-12-05T22:49:56.5690160Z Hosted Compute Agent
+2026-12-05T22:49:56.5690560Z Version: 20261111.635
+2026-12-05T22:49:56.5690980Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-05T22:49:56.5691480Z Build Date: 2026-11-11T01:49:01Z
+2026-12-05T22:49:56.5691930Z Worker ID: {ef23489d-0d52-451a-9d60-830d568324d0}
+2026-12-05T22:49:56.5692410Z Region: westus
+2026-12-05T22:49:56.5692770Z Cloud: MacCloud
+2026-12-05T22:49:56.5693150Z ##[endgroup]
+2026-12-05T22:49:56.5694220Z ##[group]Operating System
+2026-12-05T22:49:56.5694660Z macOS
+2026-12-05T22:49:56.5695080Z 26.7.2
+2026-12-05T22:49:56.5695430Z 25G332
+2026-12-05T22:49:56.5695860Z ##[endgroup]
+2026-12-05T22:49:56.5696550Z ##[group]Runner Image
+2026-12-05T22:49:56.5697070Z Image: macos-26-arm64
+2026-12-05T22:49:56.5697480Z Version: 20261130.0538.1
+2026-12-05T22:49:56.5698550Z Included Software: https://github.com/actions/runner-images/blob/macos-26-arm64/20261130.0538/images/macos/macos-26-arm64-Readme.md
+2026-12-05T22:49:56.5699680Z Image Release: https://github.com/actions/runner-images/releases/tag/macos-26-arm64%2F20261130.0538
+2026-12-05T22:49:56.5701400Z ##[endgroup]
+2026-12-05T22:49:56.5702230Z ##[group]GITHUB_TOKEN Permissions
+2026-12-05T22:49:56.5704310Z Contents: read
+2026-12-05T22:49:56.5704710Z Metadata: read
+2026-12-05T22:49:56.5705140Z ##[endgroup]
+2026-12-05T22:49:56.5708820Z Secret source: Actions
+2026-12-05T22:49:56.5709420Z Cache mode: write
+2026-12-05T22:49:56.5709890Z Prepare workflow directory
+2026-12-05T22:49:56.6011360Z Prepare all required actions
+2026-12-05T22:49:56.6098210Z Complete job name: current 2
+2026-12-05T22:49:56.6898780Z ##[group]Run sw_vers; echo "ImageVersion=$ImageVersion"; brew --version
+2026-12-05T22:49:56.6900090Z [36;1msw_vers; echo "ImageVersion=$ImageVersion"; brew --version[0m
+2026-12-05T22:49:56.6901080Z [36;1mls /opt/homebrew/opt | grep -E '^(llvm|lld|z3)' || true[0m
+2026-12-05T22:49:56.8896780Z shell: /bin/bash -e {0}
+2026-12-05T22:49:56.8897590Z ##[endgroup]
+2026-12-05T22:49:57.0269860Z ProductName:		macOS
+2026-12-05T22:49:57.0270900Z ProductVersion:		26.7.2
+2026-12-05T22:49:57.0271330Z BuildVersion:		25G332
+2026-12-05T22:49:57.0271790Z ImageVersion=20261130.0538.1
+2026-12-05T22:49:57.3160570Z Homebrew 7.0.17
+2026-12-05T22:49:57.3398940Z llvm@20
+2026-12-05T22:49:57.3538940Z ##[group]Run brew update
+2026-12-05T22:49:57.3539440Z [36;1mbrew update[0m
+2026-12-05T22:49:57.3539800Z [36;1mbrew install lld[0m
+2026-12-05T22:49:57.3540360Z [36;1msudo ln -s -f $(brew --prefix lld)/bin/ld64.lld /usr/local/bin/ld64.lld[0m
+2026-12-05T22:49:57.3574170Z shell: /bin/bash -e {0}
+2026-12-05T22:49:57.3574710Z ##[endgroup]
+2026-12-05T22:49:59.3675050Z [34m==>[0m [1mUpdating Homebrew...[0m
+2026-12-05T22:50:03.1222640Z [34m==>[0m [1mHomebrew's analytics have entirely moved to our InfluxDB instance in the EU.[0m
+2026-12-05T22:50:03.1225800Z We gather less data than before and have destroyed all Google Analytics data:
+2026-12-05T22:50:03.1229870Z   [4mhttps://docs.brew.sh/Analytics[24m[0m
+2026-12-05T22:50:03.1231010Z Please reconsider re-enabling analytics to help our volunteer maintainers with:
+2026-12-05T22:50:03.1232200Z   brew analytics on
+2026-12-05T22:50:03.1320610Z [34m==>[0m [1mHomebrew is run entirely by unpaid volunteers. Please consider donating:[0m
+2026-12-05T22:50:03.1322910Z   [4mhttps://github.com/Homebrew/brew#-donations[24m
+2026-12-05T22:50:03.1323320Z 
+2026-12-05T22:50:04.2417570Z Updated 3 taps (hashicorp/tap, homebrew/core and homebrew/cask).
+2026-12-05T22:50:04.2423120Z [34m==>[0m [1mNew Formulae[0m
+2026-12-05T22:50:04.2428820Z arti: Implementation of Tor in Rust
+2026-12-05T22:50:04.2435390Z kafkactl-gcp-plugin: GCP Plugin for kafkactl
+2026-12-05T22:50:04.2436130Z kuna: Agent-first decompiler for analyzing native binaries
+2026-12-05T22:50:04.2436760Z levelrail: Command-line client for the Levelrail self-hosted deployment platform
+2026-12-05T22:50:04.2437560Z maas-client: Command-line client for Canonical MAAS
+2026-12-05T22:50:04.2439010Z mitos: Fast and minimal text editor
+2026-12-05T22:50:04.2439550Z plumesign: Code signing and Mach-O inspection tool for iOS apps
+2026-12-05T22:50:04.2440290Z pydantic-ai-pax: Capability-aware terminal client for Pydantic AI agents
+2026-12-05T22:50:04.2440930Z rustfs-cli: S3-compatible command-line client written in Rust
+2026-12-05T22:50:04.2441570Z songrec: Open-source, cross-platform Shazam client with a GUI
+2026-12-05T22:50:04.2442140Z trimmomatic: Flexible read trimming tool for Illumina NGS data
+2026-12-05T22:50:04.2442680Z trinity: RNA-Seq de novo transcriptome assembler
+2026-12-05T22:50:04.2443330Z [34m==>[0m [1mNew Casks[0m
+2026-12-05T22:50:04.2443760Z anicraft: 2D animation editor
+2026-12-05T22:50:04.2444240Z asyar: Extensible launcher and productivity toolbox
+2026-12-05T22:50:04.2444740Z avec: Email client for Gmail
+2026-12-05T22:50:04.2445250Z bambusuite: Software for laser cutting, blade cutting and pen drawing
+2026-12-05T22:50:04.2445730Z bibigpt: AI video and audio summariser
+2026-12-05T22:50:04.2446240Z cloudroom: Cloud sandboxes for coding agents
+2026-12-05T22:50:04.2446630Z cra: Chromium-based web browser
+2026-12-05T22:50:04.2447030Z craft-anything: Reverse-engineering and app rebuilding tool
+2026-12-05T22:50:04.2447460Z fluxdown: Multi-protocol download manager
+2026-12-05T22:50:04.2447870Z kiri: Container runtime that runs Docker images in a Linux VM
+2026-12-05T22:50:04.2448320Z materialcraft: Node-based procedural material designer
+2026-12-05T22:50:04.2448760Z motty: SSH and SFTP client
+2026-12-05T22:50:04.2449180Z netbird-app: Client for WireGuard-based overlay networks
+2026-12-05T22:50:04.2449900Z network-share-mounter: Automatically mounts SMB, AFP, and WebDAV network shares
+2026-12-05T22:50:04.2450380Z numara: Notepad calculator
+2026-12-05T22:50:04.2450710Z oxideterm: SSH client and terminal emulator
+2026-12-05T22:50:04.2451130Z pruneo: Disk cleaner that quarantines files before deleting them
+2026-12-05T22:50:04.2452130Z quiet-md: Markdown editor
+2026-12-05T22:50:04.2452550Z rex-app: Terminal multiplexer with persistent sessions
+2026-12-05T22:50:04.2455340Z rex-app@snapshot: Terminal multiplexer with persistent sessions
+2026-12-05T22:50:04.2455850Z scape: Email client with an AI assistant
+2026-12-05T22:50:04.2456510Z snowflake-odbc: ODBC driver for connecting to Snowflake
+2026-12-05T22:50:04.2457630Z tabletist: Database client for PostgreSQL, MySQL, SQLite, BigQuery and data files
+2026-12-05T22:50:04.2458130Z texturecraft: 3D texture painting tool
+2026-12-05T22:50:04.2458580Z tinyhand: Hand on a stick for pointing at things on the screen
+2026-12-05T22:50:04.2458980Z winc: Code editor
+2026-12-05T22:50:04.6807110Z [34m==>[0m [1mOutdated Formulae[0m
+2026-12-05T22:50:04.6811830Z aws-c-common
+2026-12-05T22:50:04.6812640Z aws-c-io
+2026-12-05T22:50:04.6813510Z aws-c-mqtt
+2026-12-05T22:50:04.6814050Z aws-c-s3
+2026-12-05T22:50:04.6814540Z ca-certificates
+2026-12-05T22:50:04.6814900Z cryptography
+2026-12-05T22:50:04.6815590Z gh
+2026-12-05T22:50:04.6817250Z kotlin
+2026-12-05T22:50:04.6817590Z libgpg-error
+2026-12-05T22:50:04.6817850Z node@24
+2026-12-05T22:50:04.6818120Z openssl@3
+2026-12-05T22:50:04.6818330Z openssl@4
+2026-12-05T22:50:04.6818620Z s2n
+2026-12-05T22:50:04.6818930Z simdjson
+2026-12-05T22:50:04.6819270Z xz
+2026-12-05T22:50:04.6820050Z [34m==>[0m [1mOutdated Casks[0m
+2026-12-05T22:50:04.6820510Z azure-cli
+2026-12-05T22:50:04.6820920Z firefox
+2026-12-05T22:50:04.6821180Z google-chrome
+2026-12-05T22:50:04.6822900Z microsoft-edge
+2026-12-05T22:50:04.6823130Z 
+2026-12-05T22:50:04.6823620Z You have [1m15[0m outdated formulae and [1m4[0m outdated casks installed.
+2026-12-05T22:50:04.6824490Z You can upgrade them with [1mbrew upgrade[0m
+2026-12-05T22:50:04.6825020Z or list them with [1mbrew outdated[0m.
+2026-12-05T22:50:05.7655980Z [32m==>[0m [1mDownloading bottle manifests[0m
+2026-12-05T22:50:05.7726930Z ✔︎ Bottle Manifest lld (23.1.7)
+2026-12-05T22:50:05.8433650Z [34m==>[0m [1mWould install 1 formula:[0m
+2026-12-05T22:50:05.8444980Z lld 23.1.7 (1.9MB)
+2026-12-05T22:50:05.8453290Z [34m==>[0m [1mWould install 2 dependencies for lld:[0m
+2026-12-05T22:50:05.8453670Z z3    5.4.2
+2026-12-05T22:50:05.8454020Z llvm  23.1.7
+2026-12-05T22:50:05.8454350Z [34m==>[0m [1mWould upgrade 1 dependency for lld:[0m
+2026-12-05T22:50:05.8454860Z xz 5.8.4 -> 5.8.5
+2026-12-05T22:50:05.9049500Z [32m==>[0m [1mFetching downloads for: [32mlld[39m[0m
+2026-12-05T22:50:06.1127600Z ✔︎ Bottle Manifest xz (5.8.5)
+2026-12-05T22:50:06.1128100Z ✔︎ Bottle Manifest llvm (23.1.7)
+2026-12-05T22:50:06.1177990Z ✔︎ Bottle Manifest z3 (5.4.2)
+2026-12-05T22:50:08.0532540Z ✔︎ Bottle xz (5.8.5)
+2026-12-05T22:50:08.0932400Z ✔︎ Bottle lld (23.1.7)
+2026-12-05T22:50:08.3979550Z ✔︎ Bottle z3 (5.4.2)
+2026-12-05T22:50:27.5333910Z ✔︎ Bottle llvm (23.1.7)
+2026-12-05T22:50:27.5612820Z [32m==>[0m [1mInstalling dependencies for lld:[0m [32mz3[39m and [32mllvm[39m[0m
+2026-12-05T22:50:27.5615370Z [32m==>[0m [1mInstalling lld dependency: [32mz3[39m (5.4.2)[0m
+2026-12-05T22:50:27.5695890Z [34m==>[0m [1mPouring z3--5.4.2.arm64_tahoe.bottle.tar.gz[0m
+2026-12-05T22:50:29.1520760Z 🍺  /opt/homebrew/Cellar/z3/5.4.2: 173 files, 47.6MB
+2026-12-05T22:50:29.1524840Z [32m==>[0m [1mInstalling lld dependency: [32mllvm[39m (23.1.7)[0m
+2026-12-05T22:50:29.1837850Z [34m==>[0m [1mPouring llvm--23.1.7.arm64_tahoe.bottle.tar.gz[0m
+2026-12-05T22:50:42.9067000Z 🍺  /opt/homebrew/Cellar/llvm/23.1.7: 9,338 files, 1.9GB
+2026-12-05T22:50:42.9070730Z [32m==>[0m [1mInstalling [32mlld[39m[0m
+2026-12-05T22:50:42.9071230Z [34m==>[0m [1mPouring lld--23.1.7.arm64_tahoe.bottle.tar.gz[0m
+2026-12-05T22:50:44.8469230Z 🍺  /opt/homebrew/Cellar/lld/23.1.7: 44 files, 6MB
+2026-12-05T22:50:45.0125850Z ##[group]Run /usr/local/bin/ld64.lld --version
+2026-12-05T22:50:45.0126310Z [36;1m/usr/local/bin/ld64.lld --version[0m
+2026-12-05T22:50:45.0126780Z [36;1motool -L "$(readlink /usr/local/bin/ld64.lld)" | grep -i llvm[0m
+2026-12-05T22:50:45.0127250Z [36;1mprintf 'int f(){return 1;}\nint g(){return 1;}\nint main(){return f()-g();}\n' > t.c[0m
+2026-12-05T22:50:45.0127960Z [36;1mclang -O0 t.c -o t -fuse-ld=lld --ld-path=/usr/local/bin/ld64.lld -Wl,--icf=safe[0m
+2026-12-05T22:50:45.0128390Z [36;1m./t && echo LINK_OK[0m
+2026-12-05T22:50:45.0346350Z shell: /bin/bash -e {0}
+2026-12-05T22:50:45.0346730Z ##[endgroup]
+2026-12-05T22:50:45.2296180Z Homebrew LLD 23.1.7
+2026-12-05T22:50:47.6174420Z 	/opt/homebrew/opt/llvm/lib/libLLVM.23.1.dylib (compatibility version 1.0.0, current version 23.1.7)
+2026-12-05T22:50:48.1407310Z ld64.lld: warning: directory not found for option -L/usr/local/lib
+2026-12-05T22:50:48.2074240Z LINK_OK
+2026-12-05T22:50:48.2192640Z Cleaning up orphan processes

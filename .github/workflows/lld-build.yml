@@ -1,0 +1,66 @@
+name: lld build experiment
+on:
+  push:
+    branches: [lld-timing-experiment]
+    paths: ['.github/workflows/lld-build.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [lld20, lld23]
+    runs-on: macos-26
+    timeout-minutes: 345
+    name: build+test ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: cloudflare/workerd
+          ref: cf5c5f4ba246ebc29223c6c838b7f28cb1a08033
+          show-progress: false
+      - name: Runner info
+        run: sysctl -n hw.ncpu hw.memsize; df -h / "$HOME"; echo "ImageVersion=$ImageVersion"
+      - name: Setup lld (lld@20)
+        if: matrix.variant == 'lld20'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+        run: |
+          brew install lld@20
+          sudo ln -s -f "$(brew --prefix lld@20)/bin/ld64.lld" /usr/local/bin/ld64.lld
+      - name: Setup lld (today's lld, 23)
+        if: matrix.variant == 'lld23'
+        run: |
+          brew update
+          brew install lld
+          sudo ln -s -f $(brew --prefix lld)/bin/ld64.lld /usr/local/bin/ld64.lld
+      - name: Configure like _bazel.yml
+        run: |
+          /usr/local/bin/ld64.lld --version
+          echo "build:macos --config=macos_lld_icf" >> .bazelrc
+          mkdir -p .local
+          echo "startup --noexperimental_remote_repo_contents_cache" > .local/bazelrc
+      - name: Bazel test (cold, no remote cache)
+        run: |
+          bazel test --config=ci --config=ci-test --config=ci-macOS --remote_download_toplevel \
+            //src/workerd/server:workerd \
+            //src/workerd/api/tests/... \
+            //src/workerd/jsg/... \
+            //src/rust/jsg-test/...
+      - name: Inspect the linked binary
+        if: always()
+        run: |
+          B=bazel-bin/src/workerd/server/workerd
+          ls -l $B || exit 0
+          otool -l $B | grep -A4 LC_BUILD_VERSION | grep -E "tool|version" || true
+          $B --version || true
+          df -h /
+      - name: Upload profile
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: profile-${{ matrix.variant }}
+          path: '*.bazel-profile.gz'
