@@ -170,12 +170,12 @@ jobs:
             echo "DEVELOPER_FLAGS=$DEVELOPER_FLAGS"
             echo "EXTRA_BAZEL_ARGS=$EXTRA_BAZEL_ARGS"
           } >> "$GITHUB_ENV"
-      - name: Cache
+      - name: Restore cache
         id: cache
         # Not for a bazelflare job building on its runner: its disk cache would take gigabytes of
         # the repository's GitHub Actions cache for every fork's pull request.
         if: ${{ !inputs.bazelflare }}
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: ~/bazel-disk-cache
           key: bazel-disk-cache${{ inputs.phase}}-${{ inputs.os_name }}-${{ runner.arch }}${{ inputs.suffix }}-${{ hashFiles('.bazelversion', '.bazelrc', 'MODULE.bazel') }}
@@ -330,6 +330,14 @@ jobs:
         if: always()
         # Check that there are no .bazelrc issues that prevent shutdown.
         run: bazel shutdown
+      - name: Save cache
+        # Only branch and tag runs save: an entry a pull request or merge queue run saves is visible
+        # to that run's own ref alone, and would evict main's entries from the shared cache.
+        if: ${{ !inputs.bazelflare && github.event_name != 'pull_request' && github.event_name != 'merge_group' && steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v5
+        with:
+          path: ~/bazel-disk-cache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Drop unused bazelflare cache entries
         # Bazel refreshes the mtime of every disk and repository cache entry it stores or reads, and
         # the cache keeps mtimes, so an entry more than a week old is one that no job saving the
