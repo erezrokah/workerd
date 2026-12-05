@@ -38,7 +38,7 @@ jobs:
           show-progress: false
       - name: Free disk space
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL \
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL \
             /usr/local/share/boost /usr/share/swift
           sudo mkdir -p /mnt/bazel && sudo chown "$(id -u):$(id -g)" /mnt/bazel
           df -h / /mnt
