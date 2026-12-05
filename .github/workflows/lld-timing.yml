@@ -1,0 +1,42 @@
+name: lld timing experiment
+on:
+  push:
+    branches: [lld-timing-experiment]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  time:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [current, lld20]
+        rep: [1, 2, 3]
+    runs-on: macos-26
+    name: ${{ matrix.variant }} ${{ matrix.rep }}
+    steps:
+      - name: Image info
+        run: |
+          sw_vers; echo "ImageVersion=$ImageVersion"; brew --version
+          ls /opt/homebrew/opt | grep -E '^(llvm|lld|z3)' || true
+      - name: Setup lld (current)
+        if: matrix.variant == 'current'
+        run: |
+          brew update
+          brew install lld
+          sudo ln -s -f $(brew --prefix lld)/bin/ld64.lld /usr/local/bin/ld64.lld
+      - name: Setup lld (lld@20)
+        if: matrix.variant == 'lld20'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+        run: |
+          brew install lld@20
+          sudo ln -s -f "$(brew --prefix lld@20)/bin/ld64.lld" /usr/local/bin/ld64.lld
+      - name: Verify linker
+        run: |
+          /usr/local/bin/ld64.lld --version
+          otool -L "$(readlink /usr/local/bin/ld64.lld)" | grep -i llvm
+          printf 'int f(){return 1;}\nint g(){return 1;}\nint main(){return f()-g();}\n' > t.c
+          clang -O0 t.c -o t -fuse-ld=lld --ld-path=/usr/local/bin/ld64.lld -Wl,--icf=safe
+          ./t && echo LINK_OK
