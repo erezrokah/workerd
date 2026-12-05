@@ -14,6 +14,7 @@
 #include <kj/vector.h>
 
 #include <algorithm>
+#include <functional>
 #include <regex>
 
 #if !_MSC_VER
@@ -24,12 +25,12 @@ namespace workerd::api {
 
 namespace {
 // Like split() in kj/compat/url.c++, but splits at a substring rather than a character.
-kj::ArrayPtr<const char> splitAtSubString(kj::ArrayPtr<const char>& text, kj::StringPtr subString) {
-  // TODO(perf): Use a Boyer-Moore search?
-  auto iter = std::search(text.begin(), text.end(), subString.begin(), subString.end());
+template <typename Searcher>
+kj::ArrayPtr<const char> splitAtSubString(
+    kj::ArrayPtr<const char>& text, size_t subStringSize, const Searcher& searcher) {
+  auto iter = std::search(text.begin(), text.end(), searcher);
   auto result = kj::arrayPtr(text.begin(), iter - text.begin());
-  text =
-      text.slice(kj::min(text.size(), result.end() - text.begin() + subString.size()), text.size());
+  text = text.slice(kj::min(text.size(), result.end() - text.begin() + subStringSize), text.size());
   return result;
 }
 
@@ -155,7 +156,13 @@ void FormData::parseFormDataImpl(
   // We want to slice off the delimiter's preceding newline for the initial search, because the very
   // first instance does not require one. In every subsequent multipart message, the preceding
   // newline is required.
-  auto message = splitAtSubString(rawText, delimiter.slice(1));
+  auto initialDelimiter = delimiter.slice(1);
+  auto message = splitAtSubString(rawText, initialDelimiter.size(),
+      std::default_searcher(initialDelimiter.begin(), initialDelimiter.end()));
+
+  // Built once per body rather than per part, so that the skip table is not rebuilt for every
+  // field of a form with many small fields.
+  const std::boyer_moore_horspool_searcher delimiterSearcher(delimiter.begin(), delimiter.end());
 
   JSG_REQUIRE(rawText.size() > 0, TypeError,
       "No initial boundary string (or you have a truncated message).");
@@ -234,7 +241,7 @@ void FormData::parseFormDataImpl(
 
     kj::Maybe<kj::StringPtr> type = headers.get(kj::HttpHeaderId::CONTENT_TYPE);
 
-    message = splitAtSubString(rawText, delimiter);
+    message = splitAtSubString(rawText, delimiter.size(), delimiterSearcher);
     JSG_REQUIRE(
         rawText.size() > 0, TypeError, "No subsequent boundary string after multipart message.");
 
