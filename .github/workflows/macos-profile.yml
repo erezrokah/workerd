@@ -1,0 +1,78 @@
+name: macOS build and test profiling
+
+on:
+  push:
+    branches: [claude/macos-ci-profiling]
+  workflow_dispatch:
+
+jobs:
+  profile:
+    runs-on: macos-15
+    timeout-minutes: 360
+    env:
+      TRACES: /tmp/prof/traces
+      HOT_TRACES: /tmp/prof/hot-traces
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          show-progress: false
+      - name: Machine info
+        run: |
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          sw_vers
+          xcode-select -p
+          clang --version | head -1
+          bazel --version
+      - name: Set up lld as macOS CI does
+        run: |
+          brew install lld
+          sudo mkdir -p /usr/local/bin
+          sudo ln -s -f $(brew --prefix lld)/bin/ld64.lld /usr/local/bin/ld64.lld
+          echo "build:macos --config=macos_lld_icf" >> .bazelrc
+          mkdir -p $TRACES $HOT_TRACES /tmp/prof/samples
+      - name: Build with compile time traces
+        run: |
+          bazel build --config=ci-macOS --keep_going --jobs=3 \
+            --profile=/tmp/prof/build.profile.gz --noslim_profile --experimental_profile_include_target_label \
+            --sandbox_writable_path=/tmp/prof \
+            "--per_file_copt=src/workerd/.*@-ftime-trace=$TRACES/,-ftime-trace-granularity=5000" \
+            "--per_file_copt=src/workerd/server/workerd-api.*,src/workerd/api/rtti\.c\+\+,external/.*v8/src/maglev/maglev-graph-builder\.cc,external/.*v8/src/compiler/turboshaft/graph-builder\.cc,external/.*v8/src/objects/elements\.cc,external/.*v8/src/compiler/pipeline\.cc,external/.*v8/src/compiler/turboshaft/machine-lowering-phase\.cc@-ftime-trace=$HOT_TRACES/" \
+            //src/workerd/server:workerd \
+            //src/workerd/api:abort-signal-test_binary \
+            //src/workerd/api:actor-call-retry-test_binary \
+            //src/workerd/api:actor-fetch-retry-test_binary \
+            //src/workerd/api:actor-state-iocontext-test_binary
+      - name: Relink only, ICF on and off, one link at a time
+        run: |
+          T="//src/workerd/server:workerd //src/workerd/api:abort-signal-test_binary //src/workerd/api:actor-call-retry-test_binary //src/workerd/api:actor-fetch-retry-test_binary //src/workerd/api:actor-state-iocontext-test_binary"
+          C="--config=ci-macOS --jobs=1 --sandbox_writable_path=/tmp/prof"
+          P="--per_file_copt=src/workerd/.*@-ftime-trace=$TRACES/,-ftime-trace-granularity=5000"
+          H="--per_file_copt=src/workerd/server/workerd-api.*,src/workerd/api/rtti\.c\+\+,external/.*v8/src/maglev/maglev-graph-builder\.cc,external/.*v8/src/compiler/turboshaft/graph-builder\.cc,external/.*v8/src/objects/elements\.cc,external/.*v8/src/compiler/pipeline\.cc,external/.*v8/src/compiler/turboshaft/machine-lowering-phase\.cc@-ftime-trace=$HOT_TRACES/"
+          for round in 1 2; do
+            bazel build $C "$P" "$H" --profile=/tmp/prof/link-icf-$round.profile.gz --linkopt=-Wl,-headerpad,0x100$round $T
+            bazel build $C "$P" "$H" --profile=/tmp/prof/link-noicf-$round.profile.gz --linkopt=-Wl,-headerpad,0x100$round --linkopt=-Wl,--icf=none $T
+          done
+      - name: Run sampled tests one at a time
+        run: |
+          bazel test --config=ci-macOS --keep_going --local_test_jobs=1 --nocache_test_results \
+            --sandbox_writable_path=/tmp/prof \
+            "--per_file_copt=src/workerd/.*@-ftime-trace=$TRACES/,-ftime-trace-granularity=5000" \
+            "--per_file_copt=src/workerd/server/workerd-api.*,src/workerd/api/rtti\.c\+\+,external/.*v8/src/maglev/maglev-graph-builder\.cc,external/.*v8/src/compiler/turboshaft/graph-builder\.cc,external/.*v8/src/objects/elements\.cc,external/.*v8/src/compiler/pipeline\.cc,external/.*v8/src/compiler/turboshaft/machine-lowering-phase\.cc@-ftime-trace=$HOT_TRACES/" \
+            --run_under=$GITHUB_WORKSPACE/.github/profiling/sample-test.sh \
+            --profile=/tmp/prof/test.profile.gz \
+            //src/tests/streams/compression:compression-ts@ \
+            //src/tests/streams/compression:compression-ts@all-autogates \
+            //src/tests/streams/compression:compression-ts@all-compat-flags \
+            //src/workerd/api/node/tests:legacy_url-nodejs-test@ \
+            //src/workerd/api/node/tests:legacy_url-nodejs-test@all-autogates \
+            //src/workerd/api/tests:sql-test@ \
+            //src/workerd/api/tests:abortsignal-test@ \
+            //src/pyodide/tests:metadata-read-overflow_0.28.2@ \
+            //src/pyodide/tests:top-level-entropy-create-baseline_development@
+      - name: Upload profiles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-profiling
+          path: /tmp/prof
+          retention-days: 14
