@@ -157,6 +157,10 @@ jobs:
             mkdir -p .local
             echo "startup --noexperimental_remote_repo_contents_cache" > .local/bazelrc
           fi
+          if [ "$RUNNER_OS" = macOS ]; then
+            # The macOS Bazel client sometimes hangs silently until the job times out; see the script.
+            echo "BAZEL_WATCHDOG=.github/scripts/bazel-watchdog.sh 600" >> "$GITHUB_ENV"
+          fi
           {
             echo "BAZELFLARE=$BAZELFLARE"
             echo "BAZEL_REMOTE_ARGS=$BAZEL_REMOTE_ARGS"
@@ -211,7 +215,7 @@ jobs:
         # built, rather than after the whole build.
         if: ${{ !inputs.lint && (!(inputs.run_tests || inputs.run_coverage) || inputs.build_target != inputs.test_target) }}
         run: |
-          bazel build ${{ env.BAZEL_REMOTE_ARGS }} ${{ env.DEVELOPER_FLAGS }} --config=ci ${{ env.EXTRA_BAZEL_ARGS }} ${{ inputs.build_target }}
+          ${{ env.BAZEL_WATCHDOG }} bazel build ${{ env.BAZEL_REMOTE_ARGS }} ${{ env.DEVELOPER_FLAGS }} --config=ci ${{ env.EXTRA_BAZEL_ARGS }} ${{ inputs.build_target }}
       - name: Lint
         if: inputs.lint
         run: |
@@ -219,7 +223,7 @@ jobs:
       - name: Bazel test
         if: inputs.run_tests
         run: |
-          bazel test ${{ env.BAZEL_REMOTE_ARGS }} ${{ env.DEVELOPER_FLAGS }} --config=ci ${{ env.EXTRA_BAZEL_ARGS }} ${{ inputs.test_target }}
+          ${{ env.BAZEL_WATCHDOG }} bazel test ${{ env.BAZEL_REMOTE_ARGS }} ${{ env.DEVELOPER_FLAGS }} --config=ci ${{ env.EXTRA_BAZEL_ARGS }} ${{ inputs.test_target }}
       - name: Bazel coverage
         if: inputs.run_coverage
         run: |
@@ -296,6 +300,13 @@ jobs:
         with:
           name: ${{ inputs.os_name }}${{ inputs.arch_name }}${{ inputs.suffix }}-bazel-profile
           path: '*.bazel-profile.gz'
+      - name: Upload Bazel hang diagnostics
+        if: always() && runner.os == 'macOS'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.os_name }}${{ inputs.arch_name }}${{ inputs.suffix }}-bazel-hang
+          path: ${{ runner.temp }}/bazel-hang
+          if-no-files-found: ignore
 
       - name: Drop large Bazel cache files
         if: always()
