@@ -1,0 +1,67 @@
+# Temporary, fork only: measures macOS test-phase time with tests booking less than 1 CPU each.
+name: macOS test concurrency experiment
+on:
+  push:
+    branches: [claude/macos-test-concurrency]
+permissions:
+  contents: read
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant:
+          - { name: base, flags: '' }
+          - { name: cpu07, flags: '--default_test_resources=cpu=0.7,0.7,0.7,1' }
+          - { name: cpu06, flags: '--default_test_resources=cpu=0.6,0.6,0.6,1' }
+        rep: [1, 2]
+    name: ${{ matrix.variant.name }} rep ${{ matrix.rep }}
+    runs-on: macos-26
+    timeout-minutes: 150
+    env:
+      # Read-only: the devprod cache serves anonymous reads; fork writes only return 500s.
+      CACHE: --remote_cache=https://bazel-remote-cache.devprod.cloudflare.dev --noremote_upload_local_results
+      CFG: --config=ci --config=ci-test --config=ci-macOS
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          show-progress: false
+      - name: Runner info
+        run: |
+          sysctl -n hw.ncpu hw.memsize machdep.cpu.brand_string
+          sw_vers; xcode-select -p; df -h / | tail -1
+      - name: Setup lld as _bazel.yml does
+        run: |
+          brew update
+          brew install lld
+          sudo ln -s -f $(brew --prefix lld)/bin/ld64.lld /usr/local/bin/ld64.lld
+          echo "build:macos --config=macos_lld_icf" >> .bazelrc
+      - name: List wd_test targets
+        run: |
+          bazel query 'kind("_wd_test rule", //src/...)' > targets.txt
+          wc -l targets.txt
+      - name: Build (from the remote cache)
+        run: |
+          bazel build $CACHE $CFG --profile=build.profile.gz --build_tests_only --target_pattern_file=targets.txt 2>&1 | tail -40
+      - name: Test
+        run: |
+          vm_stat 10 > vmstat.log &
+          set +e
+          bazel test $CACHE $CFG ${{ matrix.variant.flags }} --nocache_test_results --profile=test.profile.gz \
+            --target_pattern_file=targets.txt > test-output.log 2>&1
+          rc=$?
+          tail -80 test-output.log
+          grep -E "FAILED|FLAKY|TIMEOUT" test-output.log | head -50
+          echo "bazel test exit code: $rc"
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.variant.name }}-rep${{ matrix.rep }}
+          path: |
+            build.profile.gz
+            test.profile.gz
+            test-output.log
+            vmstat.log
+            targets.txt
+          retention-days: 7
