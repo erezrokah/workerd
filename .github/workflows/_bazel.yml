@@ -184,12 +184,19 @@ jobs:
           GOOGLESOURCE_COOKIE: ${{ secrets.GOOGLESOURCE_COOKIE }}
       - name: Setup lld on macOS
         if: runner.os == 'macOS' && inputs.macos_use_lld
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
         run: |
           # Install lld and link it to /usr/local/bin. We overwrite any existing link, which may
           # exist from an older pre-installed LLVM version on the runner image.
-          brew update
-          brew install lld
-          sudo ln -s -f $(brew --prefix lld)/bin/ld64.lld /usr/local/bin/ld64.lld
+          # lld links against the libLLVM of its own version. The runner image ships llvm@20, so
+          # lld@20 is a ~5 MB bottle and needs no brew update, while lld pulls a 1.9 GB llvm.
+          brew install lld@20
+          sudo ln -s -f $(brew --prefix lld@20)/bin/ld64.lld /usr/local/bin/ld64.lld
+          # The linker is not a Bazel input, so pin its major version: a silent upgrade would never
+          # invalidate cached links, and tests should link with the same lld as release binaries.
+          /usr/local/bin/ld64.lld --version | tee /dev/stderr | grep -q 'LLD 20\.'
           # Enable lld identical code folding to significantly reduce binary size.
           echo "build:macos --config=macos_lld_icf" >> .bazelrc
       - name: Configure download mirrors
