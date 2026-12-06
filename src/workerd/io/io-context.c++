@@ -2238,3 +2238,11 @@ void IoContext::handleActionsQueuedWhileIdle(
   }
 }
 }  // namespace workerd
+
+namespace workerd {
+// Temporary marker for a fork-only CI experiment: changes libio.a so every test binary relinks.
+int b1ExperimentMarker();
+int b1ExperimentMarker() {
+  return 1;
+}
+}  // namespace workerd

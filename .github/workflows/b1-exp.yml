@@ -1,0 +1,44 @@
+name: B1 test-link experiment (fork only, temporary)
+
+on:
+  push:
+    branches: ['b1-exp/**']
+
+jobs:
+  build-and-test:
+    runs-on: macos-26
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          show-progress: false
+      - name: Machine info
+        run: |
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          sw_vers
+          bazel --version
+      - name: Set up lld as macOS CI does
+        run: |
+          brew install lld
+          sudo mkdir -p /usr/local/bin
+          sudo ln -s -f $(brew --prefix lld)/bin/ld64.lld /usr/local/bin/ld64.lld
+          echo "build:macos --config=macos_lld_icf" >> .bazelrc
+          mkdir -p .local && echo "startup --noexperimental_remote_repo_contents_cache" > .local/bazelrc
+      - name: Bazel test (devprod cache, read only)
+        run: |
+          mkdir -p /tmp/b1
+          bazel test --remote_cache=https://bazel-remote-cache.devprod.cloudflare.dev \
+            --noremote_upload_local_results \
+            --config=ci --config=ci-test --config=ci-macOS \
+            --keep_going --test_output=errors \
+            --profile=/tmp/b1/test.profile.gz \
+            //src/workerd/server:workerd //src/workerd/api:all
+      - name: Upload profile and test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: b1-exp-${{ github.ref_name == 'b1-exp/control' && 'control' || 'grouped' }}
+          path: |
+            /tmp/b1
+            bazel-testlogs/src/workerd/api/**/test.log
+          retention-days: 7
