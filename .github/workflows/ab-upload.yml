@@ -1,0 +1,90 @@
+name: Upload A/B (fork only, temporary)
+# Measures what --noremote_upload_local_results saves a fork PR, which reads the devprod remote cache
+# without a key so that every upload it attempts fails. Arm A is upstream's command as a fork runs
+# it; arm B adds the flag. No GitHub Actions disk cache in either arm.
+on:
+  push:
+    branches: [ab-upload/run]
+permissions:
+  contents: read
+env:
+  REMOTE: --remote_cache=https://bazel:@bazel-remote-cache.devprod.cloudflare.dev
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [A1, B1, A2, B2]
+    name: linux ${{ matrix.arm }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v7
+        with: { show-progress: false }
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift
+          sudo mkdir -p /mnt/bazel && sudo chown "$(id -u):$(id -g)" /mnt/bazel
+      - name: Configure Bazel
+        run: |
+          mkdir -p .local
+          { echo "startup --noexperimental_remote_repo_contents_cache"; echo "startup --output_base=/mnt/bazel/ob"; } > .local/bazelrc
+          if [[ "${{ matrix.arm }}" == B* ]]; then echo "NOUPLOAD=--noremote_upload_local_results" >> "$GITHUB_ENV"; fi
+      - uses: ./.github/actions/setup-runner
+        with: { GOOGLESOURCE_COOKIE: '' }
+      - name: Bazel test
+        shell: bash
+        run: |
+          bazel test $REMOTE $NOUPLOAD --config=ci --config=ci-test --config=ci-linux --config=wpt-report --disk_cache= //... 2>&1 | tee bazel.log
+      - name: Report
+        if: always()
+        run: |
+          bazel shutdown || true
+          { echo "### linux ${{ matrix.arm }}"; grep -E "INFO: (Elapsed|[0-9,]+ processes)|Executed .* tests|Build completed|Build did NOT" bazel.log | sed 's/\x1b\[[0-9;]*m//g'; echo "500 warnings: $(grep -c 'Remote Cache: 500' bazel.log)"; echo "Remote Cache warnings: $(grep -c 'WARNING: Remote Cache' bazel.log)"; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: linux-${{ matrix.arm }}
+          path: |
+            test.bazel-profile.gz
+            bazel.log
+          retention-days: 5
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [A1, B1, A2, B2]
+    name: macos ${{ matrix.arm }}
+    runs-on: macos-26
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v7
+        with: { show-progress: false }
+      - name: Configure Bazel
+        run: |
+          if [[ "${{ matrix.arm }}" == B* ]]; then echo "NOUPLOAD=--noremote_upload_local_results" >> "$GITHUB_ENV"; fi
+      - uses: ./.github/actions/setup-runner
+        with: { GOOGLESOURCE_COOKIE: '' }
+      - name: Setup lld on macOS
+        run: |
+          brew update
+          brew install lld
+          sudo ln -s -f $(brew --prefix lld)/bin/ld64.lld /usr/local/bin/ld64.lld
+          echo "build:macos --config=macos_lld_icf" >> .bazelrc
+      - name: Bazel test
+        shell: bash
+        run: |
+          bazel test $REMOTE $NOUPLOAD --config=ci --config=ci-test --config=ci-macOS --disk_cache= //... 2>&1 | tee bazel.log
+      - name: Report
+        if: always()
+        run: |
+          bazel shutdown || true
+          { echo "### macos ${{ matrix.arm }}"; grep -E "INFO: (Elapsed|[0-9,]+ processes)|Executed .* tests|Build completed|Build did NOT" bazel.log | sed 's/\x1b\[[0-9;]*m//g'; echo "500 warnings: $(grep -c 'Remote Cache: 500' bazel.log)"; echo "Remote Cache warnings: $(grep -c 'WARNING: Remote Cache' bazel.log)"; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: macos-${{ matrix.arm }}
+          path: |
+            test.bazel-profile.gz
+            bazel.log
+          retention-days: 5
