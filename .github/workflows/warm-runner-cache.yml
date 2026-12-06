@@ -1,0 +1,79 @@
+name: Warm runner cache
+
+# A pull request from a fork gets no OIDC token, so its x64 Linux jobs build on their runners with
+# test.yml's runner_* flags instead of on bazelflare, reading the devprod remote cache. Since those
+# jobs moved to bazelflare, nothing writes that cache for these flags, and fork PRs rebuild nearly
+# everything. This builds the same commands on main and uploads the results.
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: warm-runner-cache
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  warm:
+    if: github.repository == 'cloudflare/workerd' && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each entry has to match the command its test.yml job runs without an OIDC token, or the
+        # action keys differ and the uploads are never read: developer flags, then --config=ci,
+        # then the extra flags.
+        include:
+          - name: test-linux
+            developer_flags: ''
+            extra_bazel_args: '--config=ci-test --config=ci-linux --config=wpt-report'
+            target: //...
+          - name: test-linux-asan
+            developer_flags: ''
+            extra_bazel_args: '--config=ci-test --config=ci-linux-asan'
+            target: //...
+          - name: test-tsan
+            developer_flags: ''
+            extra_bazel_args: '--config=ci-test --config=ci-linux-tsan'
+            target: //src/...
+          - name: lint
+            developer_flags: '--config=lint'
+            extra_bazel_args: '--config=lint-only --config=ci-test --config=ci-linux-common'
+            target: //...
+            parse_headers: true
+          - name: check-snapshot
+            developer_flags: '--strip=always'
+            extra_bazel_args: '--config=release_linux-without-pgo --config=x64-release'
+            target: //types
+    name: warm (${{ matrix.name }})
+    runs-on: ubuntu-24.04-16core
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          show-progress: false
+      - name: Configure Bazel
+        run: |
+          # As _bazel.yml does for a runner build: the remote repo contents cache crashes Bazel when
+          # the devprod cache has evicted one of its files (bazelbuild/bazel#31197).
+          mkdir -p .local
+          echo "startup --noexperimental_remote_repo_contents_cache" > .local/bazelrc
+      - name: Setup Runner
+        uses: ./.github/actions/setup-runner
+        with:
+          GOOGLESOURCE_COOKIE: ${{ secrets.GOOGLESOURCE_COOKIE }}
+      # Builds rather than tests, to save minutes: a fork PR's changes invalidate most test
+      # results anyway, and the tests take a few minutes once the build is cached.
+      - name: Bazel build
+        env:
+          REMOTE_CACHE: https://bazel:${{ secrets.BAZEL_CACHE_KEY }}@${{ vars.BAZEL_CACHE_HOST || 'bazel-remote-cache.devprod.cloudflare.dev' }}
+        run: |
+          bazel build --remote_cache="$REMOTE_CACHE" ${{ matrix.developer_flags }} --config=ci ${{ matrix.extra_bazel_args }} ${{ matrix.target }}
+      - name: Parse headers
+        if: matrix.parse_headers
+        env:
+          REMOTE_CACHE: https://bazel:${{ secrets.BAZEL_CACHE_KEY }}@${{ vars.BAZEL_CACHE_HOST || 'bazel-remote-cache.devprod.cloudflare.dev' }}
+        run: |
+          bazel build --config=parse_headers --remote_cache="$REMOTE_CACHE" ${{ matrix.developer_flags }} --config=ci ${{ matrix.extra_bazel_args }} \
+            --output_groups=parsed_headers //src/...
