@@ -1,4 +1,4 @@
-load("//:build/kj_test.bzl", "kj_test")
+load("//:build/kj_test.bzl", "kj_test", "kj_test_group")
 load("//:build/wd_capnp_library.bzl", "wd_capnp_library")
 load("//:build/wd_cc_benchmark.bzl", "wd_cc_benchmark")
 load("//:build/wd_cc_library.bzl", "wd_cc_library")
@@ -798,122 +798,9 @@ kj_test(
 )
 
 kj_test(
-    src = "memory-cache-test.c++",
-    deps = [
-        ":memory-cache",
-        "//src/rust/jsg:ffi",
-        "//src/workerd/api/memory-cache-api",
-        "//src/workerd/api/memory-cache-api:ffi.rs@cxx",
-        "//src/workerd/io:trace",
-        "//src/workerd/tests:test-fixture",
-        "//src/workerd/util:autogate",
-        "//src/workerd/util:thread-scopes",
-    ],
-)
-
-kj_test(
     src = "per-isolate-compile-cache-test.c++",
     # Downstream users may set their own flags, which breaks this test.
     tags = ["no-downstream"],
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "per-isolate-bootstrap-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "per-isolate-embedder-bootstrap-test.c++",
-    deps = [
-        "//src/workerd/api/tests/embedder-bootstrap:embedder_bootstrap_test",
-        "//src/workerd/io",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "streams/internal-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "event-target-bootstrap-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "bootstrap-utils-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "urlpattern-bootstrap-test.c++",
-    deps = [
-        ":urlpattern-bootstrap",
-        "//src/workerd/io",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "url-bootstrap-test.c++",
-    deps = [
-        ":url-bootstrap",
-        "//src/workerd/io",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "serialization-bootstrap-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "dom-exception-bootstrap-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "messagechannel-bootstrap-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "request-io-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "blob-test.c++",
     deps = [
         "//src/workerd/io",
         "//src/workerd/tests:test-fixture",
@@ -928,52 +815,6 @@ kj_test(
     deps = [
         "//src/workerd/io",
         "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    size = "large",
-    src = "js-writable-stream-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "deferred-proxy-flow-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/tests:test-fixture",
-        "@capnp-cpp//src/kj/compat:kj-brotli",
-        "@capnp-cpp//src/kj/compat:kj-gzip",
-    ],
-)
-
-kj_test(
-    src = "system-streams-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/tests:test-fixture",
-        "@capnp-cpp//src/kj/compat:kj-brotli",
-        "@capnp-cpp//src/kj/compat:kj-gzip",
-    ],
-)
-
-kj_test(
-    src = "actor-state-iocontext-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "container-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/tests:test-fixture",
-        "//src/workerd/util:stream-utils",
     ],
 )
 
@@ -1000,40 +841,6 @@ wd_cc_benchmark(
 )
 
 kj_test(
-    src = "sql-toarray-oom-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "string-sandbox-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "sockets-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/io:worker-interface",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "output-gate-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/io:worker-interface",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
     src = "api-rtti-test.c++",
     deps = [
         ":encoding",
@@ -1049,89 +856,9 @@ kj_test(
 )
 
 kj_test(
-    src = "base64-test.c++",
-    deps = ["//src/workerd/tests:test-fixture"],
-)
-
-kj_test(
-    src = "ser-errors-test.c++",
-    deps = [
-        "//src/workerd/jsg",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "cf-property-test.c++",
-    deps = ["//src/workerd/tests:test-fixture"],
-)
-
-kj_test(
-    src = "binding-snapshot-test.c++",
-    deps = [
-        ":wrapped-binding",
-        "//src/workerd/io",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "abort-signal-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/io:worker-interface",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
     src = "actor-call-retry-test.c++",
     deps = [
         "//src/workerd/io",
-    ],
-)
-
-kj_test(
-    src = "actor-fetch-retry-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/io:worker-interface",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "fetch-body-rewindable-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/io:worker-interface",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "jsrpc-call-plan-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/io:worker-interface",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "jsrpc-call-observation-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/tests:test-fixture",
-    ],
-)
-
-kj_test(
-    src = "jsrpc-call-retry-test.c++",
-    deps = [
-        "//src/workerd/io",
-        "//src/workerd/io:worker-interface",
-        "//src/workerd/tests:test-fixture",
     ],
 )
 
@@ -1149,11 +876,63 @@ wd_test(
     data = ["streams/body-read-operation-test.js"],
 )
 
-kj_test(
-    src = "worker-loader-source-test.c++",
+kj_test_group(
+    name = "fixture-tests",
+    sizes = {"js-writable-stream-test.c++": "large"},
+    srcs = [
+        "memory-cache-test.c++",
+        "per-isolate-bootstrap-test.c++",
+        "per-isolate-embedder-bootstrap-test.c++",
+        "streams/internal-test.c++",
+        "event-target-bootstrap-test.c++",
+        "bootstrap-utils-test.c++",
+        "urlpattern-bootstrap-test.c++",
+        "url-bootstrap-test.c++",
+        "serialization-bootstrap-test.c++",
+        "dom-exception-bootstrap-test.c++",
+        "messagechannel-bootstrap-test.c++",
+        "request-io-test.c++",
+        "blob-test.c++",
+        "js-writable-stream-test.c++",
+        "deferred-proxy-flow-test.c++",
+        "system-streams-test.c++",
+        "actor-state-iocontext-test.c++",
+        "container-test.c++",
+        "sql-toarray-oom-test.c++",
+        "string-sandbox-test.c++",
+        "sockets-test.c++",
+        "output-gate-test.c++",
+        "base64-test.c++",
+        "ser-errors-test.c++",
+        "cf-property-test.c++",
+        "binding-snapshot-test.c++",
+        "abort-signal-test.c++",
+        "actor-fetch-retry-test.c++",
+        "fetch-body-rewindable-test.c++",
+        "jsrpc-call-plan-test.c++",
+        "jsrpc-call-observation-test.c++",
+        "jsrpc-call-retry-test.c++",
+        "worker-loader-source-test.c++",
+    ],
     deps = [
-        ":worker-loader",
+        "//src/rust/jsg:ffi",
+        "//src/workerd/api/memory-cache-api",
+        "//src/workerd/api/memory-cache-api:ffi.rs@cxx",
+        "//src/workerd/api/tests/embedder-bootstrap:embedder_bootstrap_test",
         "//src/workerd/io",
+        "//src/workerd/io:trace",
+        "//src/workerd/io:worker-interface",
+        "//src/workerd/jsg",
         "//src/workerd/tests:test-fixture",
+        "//src/workerd/util:autogate",
+        "//src/workerd/util:stream-utils",
+        "//src/workerd/util:thread-scopes",
+        ":memory-cache",
+        ":url-bootstrap",
+        ":urlpattern-bootstrap",
+        ":worker-loader",
+        ":wrapped-binding",
+        "@capnp-cpp//src/kj/compat:kj-brotli",
+        "@capnp-cpp//src/kj/compat:kj-gzip",
     ],
 )

@@ -104,3 +104,81 @@ _kj_test = rule(
         ),
     },
 )
+
+def kj_test_group(
+        name,
+        srcs,
+        deps = [],
+        sizes = {},
+        tags = [],
+        **kwargs):
+    """Links several KJ test sources into one binary, so a change to their common dependencies
+    relinks one binary instead of one per source. Each source stays its own test target (`<src>@`
+    and `<src>@all-autogates`), which runs only that source's cases through KJ's --filter.
+
+    The sources must share the same V8 setup (one V8System per process) and must not define
+    conflicting external symbols. `<name>_filter_check` fails if a filter matches no test case,
+    since KJ's runner passes when nothing matches.
+    """
+    binary_name = name + "_binary"
+    cc_binary(
+        name = binary_name,
+        testonly = True,
+        srcs = srcs,
+        deps = [
+            "@capnp-cpp//src/kj:kj-test",
+            "//build/deps:linkopts_default",
+            "//src/workerd/util:setup-async-io",
+        ] + deps,
+        linkstatic = CC_TEST_LINKSTATIC,
+        tags = tags,
+        **kwargs
+    )
+    filters = []
+    for src in srcs:
+        test_name = src.removesuffix(".c++")
+        size = sizes.get(src, "medium")
+        test_filter = "*" + native.package_name() + "/" + src
+        filters.append(test_filter)
+        args = ["--filter=" + test_filter]
+        _kj_test(
+            name = test_name + "@",
+            binary = binary_name,
+            args = args,
+            size = size,
+            **test_attrs(tags, size, None)
+        )
+        _kj_test(
+            name = test_name + "@all-autogates",
+            binary = binary_name,
+            args = args,
+            env = {"WORKERD_ALL_AUTOGATES": "1"} | all_autogates_except_env([]),
+            size = size,
+            **test_attrs(tags + ["no-coverage"], size, None)
+        )
+    _kj_test_group_filter_check(
+        name = name + "_filter_check",
+        binary = binary_name,
+        filters = filters,
+        **test_attrs(tags, "small", None)
+    )
+
+def _kj_test_group_filter_check_impl(ctx):
+    binary = ctx.executable.binary
+    lines = ["#!/bin/bash", "set -euo pipefail"]
+    lines.append("bin=\"${TEST_SRCDIR}/${TEST_WORKSPACE}/" + binary.short_path + "\"")
+    for f in ctx.attr.filters:
+        lines.append("out=$(\"$bin\" --list --filter='" + f + "')")
+        lines.append("if [ -z \"$out\" ]; then echo 'filter " + f + " matches no test case' >&2; exit 1; fi")
+    script = ctx.actions.declare_file(ctx.label.name + ".sh")
+    ctx.actions.write(script, "\n".join(lines) + "\n", is_executable = True)
+    return [DefaultInfo(executable = script, runfiles = ctx.runfiles(files = [binary]).merge(ctx.attr.binary[DefaultInfo].default_runfiles))]
+
+_kj_test_group_filter_check = rule(
+    implementation = _kj_test_group_filter_check_impl,
+    test = True,
+    attrs = {
+        "binary": attr.label(executable = True, cfg = "target"),
+        "filters": attr.string_list(),
+    },
+)
