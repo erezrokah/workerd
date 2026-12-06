@@ -1,0 +1,106 @@
+name: lld 20 vs 23 release check (fork only, temporary)
+on:
+  push:
+    branches: [tmp/lld-release-check]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  REMOTE: --remote_cache=https://bazel-remote-cache.devprod.cloudflare.dev --noremote_upload_local_results --modify_execution_info=^(CppLink|CppLTOIndexing)$=+no-remote-cache
+jobs:
+  release:
+    strategy:
+      fail-fast: false
+      matrix:
+        lld: [lld, lld@20]
+        config: [release_macos_arm64, release_macos_cross_x86_64]
+    name: ${{ matrix.config }} with ${{ matrix.lld }}
+    runs-on: macos-26
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install lld as _bazel.yml does
+        env:
+          LLD: ${{ matrix.lld }}
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+        run: |
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          if [ "$LLD" = lld ]; then brew update; else export HOMEBREW_NO_AUTO_UPDATE=1; fi
+          brew install "$LLD"
+          sudo ln -s -f "$(brew --prefix "$LLD")/bin/ld64.lld" /usr/local/bin/ld64.lld
+          mkdir -p /tmp/out
+          /usr/local/bin/ld64.lld --version | tee /tmp/out/lld-version.txt
+          echo "build:macos --config=macos_lld_icf" >> .bazelrc
+          mkdir -p .local
+          echo "startup --noexperimental_remote_repo_contents_cache" > .local/bazelrc
+      - name: Build as release.yml does (links run locally)
+        run: |
+          start=$(date +%s)
+          bazel build $REMOTE --profile=/tmp/out/build.profile.gz --config=ci --strip=always --config=${{ matrix.config }} --config=ci-release --config=wpt-report //src/workerd/server:workerd //src/wpt/...
+          echo "build_seconds=$(( $(date +%s) - start ))" | tee /tmp/out/result.txt
+      - name: Inspect and smoke-test the binary
+        run: |
+          W=bazel-bin/src/workerd/server/workerd
+          {
+            echo "size_bytes=$(stat -L -f %z $W)"
+            echo "sha256=$(shasum -a 256 $W | cut -d' ' -f1)"
+            file -L $W
+            otool -l $W | grep -A3 LC_BUILD_VERSION | head -8
+          } | tee -a /tmp/out/result.txt
+          ( $W --version && echo "version_ok" ) 2>&1 | tee -a /tmp/out/result.txt
+          $W serve samples/helloworld/config.capnp > /tmp/out/serve.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 30); do curl -s localhost:8080 > /tmp/out/hello.txt && break; sleep 1; done
+          kill $pid || true
+          echo "hello_response=$(cat /tmp/out/hello.txt)" | tee -a /tmp/out/result.txt
+      - name: Test as release.yml does
+        continue-on-error: true
+        run: |
+          bazel test $REMOTE --nocache_test_results --profile=/tmp/out/test.profile.gz --config=ci --strip=always --config=${{ matrix.config }} --config=ci-release --config=wpt-report //src/workerd/server:workerd //src/wpt/... 2>&1 | tail -40 | tee /tmp/out/test-tail.txt
+          exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.config }}-${{ matrix.lld }}
+          path: /tmp/out
+          retention-days: 7
+
+  everything:
+    strategy:
+      fail-fast: false
+      matrix:
+        lld: [lld@20, lld]
+    name: //... (test config) with ${{ matrix.lld }}
+    runs-on: macos-26
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install lld as _bazel.yml does
+        env:
+          LLD: ${{ matrix.lld }}
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+        run: |
+          if [ "$LLD" = lld ]; then brew update; else export HOMEBREW_NO_AUTO_UPDATE=1; fi
+          brew install "$LLD"
+          sudo ln -s -f "$(brew --prefix "$LLD")/bin/ld64.lld" /usr/local/bin/ld64.lld
+          mkdir -p /tmp/out
+          /usr/local/bin/ld64.lld --version | tee /tmp/out/lld-version.txt
+          echo "build:macos --config=macos_lld_icf" >> .bazelrc
+          mkdir -p .local
+          echo "startup --noexperimental_remote_repo_contents_cache" > .local/bazelrc
+      - name: Build //... (links run locally)
+        run: |
+          start=$(date +%s)
+          bazel build $REMOTE --keep_going --profile=/tmp/out/build.profile.gz --config=ci --config=ci-test --config=ci-macOS //...
+          echo "build_seconds=$(( $(date +%s) - start ))" | tee /tmp/out/result.txt
+      - name: Test //...
+        continue-on-error: true
+        run: |
+          bazel test $REMOTE --keep_going --nocache_test_results --profile=/tmp/out/test.profile.gz --config=ci --config=ci-test --config=ci-macOS //... 2>&1 | tail -80 | tee /tmp/out/test-tail.txt
+          exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: everything-${{ matrix.lld }}
+          path: /tmp/out
+          retention-days: 7
