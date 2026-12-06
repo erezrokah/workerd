@@ -3364,4 +3364,3 @@ kj::Maybe<jsg::Ref<Fetcher>> ExtendedFetcher::cloneForSnapshot() const {
 }
 
 }  // namespace workerd::api
-// ab-upload: small change

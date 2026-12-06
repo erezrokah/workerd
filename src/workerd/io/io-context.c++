@@ -1765,7 +1765,7 @@ void IoContext::taskFailed(kj::Exception&& exception) {
     // that the tracer and metrics should be taken from the current request, if available
     logUncaughtExceptionAsync(UncaughtExceptionSource::ASYNC_TASK, kj::mv(exception), kj::none);
   })) {
-    KJ_LOG(ERROR, "logUncaughtExceptionAsync() threw an exception?", e);
+    KJ_LOG(ERROR, "logUncaughtExceptionAsync() threw an exception (ab)?", e);
   }
 }
 
