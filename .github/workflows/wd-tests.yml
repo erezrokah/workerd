@@ -1,0 +1,93 @@
+# Temporary, fork only: tests the macOS Bazel watchdog on free macos-26 runners.
+name: Bazel watchdog tests (fork only, temporary)
+on:
+  push:
+    branches: [tmp/wd-tests]
+permissions:
+  contents: read
+  actions: write
+  id-token: write
+jobs:
+  a-control:
+    strategy:
+      fail-fast: false
+      matrix:
+        rep: [1, 2]
+    uses: erezrokah/workerd/.github/workflows/_bazel.yml@tmp/wd-control
+    with:
+      image: macos-26
+      os_name: macOS
+      arch_name: ARM64
+      suffix: -a-control-${{ matrix.rep }}
+      extra_bazel_args: '--config=ci-test --config=ci-macOS --noremote_upload_local_results'
+      macos_use_lld: true
+    secrets:
+      BAZEL_CACHE_KEY: ${{ secrets.BAZEL_CACHE_KEY }}
+      WORKERS_MIRROR_URL: ${{ secrets.WORKERS_MIRROR_URL }}
+      GOOGLESOURCE_COOKIE: ${{ secrets.GOOGLESOURCE_COOKIE }}
+  a-watchdog:
+    strategy:
+      fail-fast: false
+      matrix:
+        rep: [1, 2]
+    uses: ./.github/workflows/_bazel.yml
+    with:
+      image: macos-26
+      os_name: macOS
+      arch_name: ARM64
+      suffix: -a-watchdog-${{ matrix.rep }}
+      extra_bazel_args: '--config=ci-test --config=ci-macOS --noremote_upload_local_results'
+      macos_use_lld: true
+    secrets:
+      BAZEL_CACHE_KEY: ${{ secrets.BAZEL_CACHE_KEY }}
+      WORKERS_MIRROR_URL: ${{ secrets.WORKERS_MIRROR_URL }}
+      GOOGLESOURCE_COOKIE: ${{ secrets.GOOGLESOURCE_COOKIE }}
+  b-one-silence:
+    uses: ./.github/workflows/_bazel.yml
+    with:
+      image: macos-26
+      os_name: macOS
+      arch_name: ARM64
+      suffix: -b
+      build_target: //src/workerd/api/tests/...
+      test_target: //src/workerd/api/tests/...
+      extra_bazel_args: '--config=ci-test --config=ci-macOS --noremote_upload_local_results'
+      macos_use_lld: true
+      watchdog_seconds: '120'
+      test_stopper: '1'
+    secrets:
+      BAZEL_CACHE_KEY: ${{ secrets.BAZEL_CACHE_KEY }}
+      WORKERS_MIRROR_URL: ${{ secrets.WORKERS_MIRROR_URL }}
+      GOOGLESOURCE_COOKIE: ${{ secrets.GOOGLESOURCE_COOKIE }}
+  c1-failing-test:
+    uses: ./.github/workflows/_bazel.yml
+    with:
+      image: macos-26
+      os_name: macOS
+      arch_name: ARM64
+      suffix: -c1
+      build_target: //tmp_wd:fail_test //src/workerd/api/tests:encoding-test@
+      test_target: //tmp_wd:fail_test //src/workerd/api/tests:encoding-test@
+      extra_bazel_args: '--config=ci-test --config=ci-macOS --noremote_upload_local_results'
+      macos_use_lld: true
+    secrets:
+      BAZEL_CACHE_KEY: ${{ secrets.BAZEL_CACHE_KEY }}
+      WORKERS_MIRROR_URL: ${{ secrets.WORKERS_MIRROR_URL }}
+      GOOGLESOURCE_COOKIE: ${{ secrets.GOOGLESOURCE_COOKIE }}
+  c2-two-silences:
+    uses: ./.github/workflows/_bazel.yml
+    with:
+      image: macos-26
+      os_name: macOS
+      arch_name: ARM64
+      suffix: -c2
+      build_target: //src/workerd/api/tests/...
+      test_target: //src/workerd/api/tests/...
+      extra_bazel_args: '--config=ci-test --config=ci-macOS --noremote_upload_local_results'
+      macos_use_lld: true
+      watchdog_seconds: '120'
+      test_stopper: '2'
+    secrets:
+      BAZEL_CACHE_KEY: ${{ secrets.BAZEL_CACHE_KEY }}
+      WORKERS_MIRROR_URL: ${{ secrets.WORKERS_MIRROR_URL }}
+      GOOGLESOURCE_COOKIE: ${{ secrets.GOOGLESOURCE_COOKIE }}

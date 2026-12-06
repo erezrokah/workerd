@@ -103,6 +103,15 @@ on:
         type: string
         required: false
         default: ''
+      # Temporary, watchdog test only.
+      watchdog_seconds:
+        type: string
+        required: false
+        default: '600'
+      test_stopper:
+        type: string
+        required: false
+        default: '0'
     secrets:
       BAZEL_CACHE_KEY:
         required: true
@@ -159,7 +168,7 @@ jobs:
           fi
           if [ "$RUNNER_OS" = macOS ]; then
             # The macOS Bazel client sometimes hangs silently until the job times out; see the script.
-            echo "BAZEL_WATCHDOG=.github/scripts/bazel-watchdog.sh 600" >> "$GITHUB_ENV"
+            echo "BAZEL_WATCHDOG=.github/scripts/bazel-watchdog.sh ${{ inputs.watchdog_seconds }}" >> "$GITHUB_ENV"
           fi
           {
             echo "BAZELFLARE=$BAZELFLARE"
@@ -220,6 +229,21 @@ jobs:
         if: inputs.lint
         run: |
           bash tools/cross/lint.sh ${{ env.BAZEL_REMOTE_ARGS }} ${{ env.DEVELOPER_FLAGS }} --config=ci ${{ env.EXTRA_BAZEL_ARGS }}
+      - name: SIGSTOP the Bazel client (temporary, watchdog test only)
+        if: inputs.test_stopper != '0'
+        run: |
+          mkdir -p "$RUNNER_TEMP/bazel-hang"
+          nohup bash -c '
+            fresh() { local x n=""; for x in $(pgrep -x bazel); do case " $seen " in *" $x "*) ;; *) n="$n $x";; esac; done; echo $n; }
+            seen=""
+            for i in $(seq ${{ inputs.test_stopper }}); do
+              until [ -n "$(fresh)" ]; do sleep 2; done
+              sleep 40
+              new=$(fresh)
+              ps -o pid,pgid,stat,etime,command -p "${new// /,}"
+              kill -STOP $new && echo "$(date -u +%T) stopped: $new"
+              seen="$seen $new"
+            done' > "$RUNNER_TEMP/bazel-hang/stopper.log" 2>&1 &
       - name: Bazel test
         if: inputs.run_tests
         run: |

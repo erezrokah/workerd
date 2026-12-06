@@ -1,0 +1,8 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+# Temporary, watchdog test only: a test that fails on purpose.
+sh_test(
+    name = "fail_test",
+    srcs = ["fail_test.sh"],
+    tags = ["manual"],
+)
