@@ -168,7 +168,8 @@ jobs:
         # Not for a bazelflare job building on its runner: its disk cache would take gigabytes of
         # the repository's GitHub Actions cache for every fork's pull request.
         if: ${{ !inputs.bazelflare }}
-        uses: actions/cache@v5
+        # Restore only, see "Save Bazel disk cache".
+        uses: actions/cache/restore@v5
         with:
           path: ~/bazel-disk-cache
           key: bazel-disk-cache${{ inputs.phase}}-${{ inputs.os_name }}-${{ runner.arch }}${{ inputs.suffix }}-${{ hashFiles('.bazelversion', '.bazelrc', 'MODULE.bazel') }}
@@ -313,6 +314,15 @@ jobs:
           else
             echo "Disk cache does not exist: ~/bazel-disk-cache"
           fi
+
+      - name: Save Bazel disk cache
+        # Only main saves. A pull request's save lands in its own scope, which no other pull
+        # request can read, and took up to a minute and gigabytes of the repository's cache.
+        if: ${{ success() && !inputs.bazelflare && github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v5
+        with:
+          path: ~/bazel-disk-cache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
       - name: Bazel shutdown
         if: always()
