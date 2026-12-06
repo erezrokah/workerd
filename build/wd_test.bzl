@@ -135,7 +135,11 @@ def wd_test(
             args = base_args + default_compat_args + ["--all-autogates"],
             python_snapshot_test = python_snapshot_test,
             size = size,
-            **(kwargs | attrs | {"env": kwargs.get("env", {}) | all_autogates_except_env(all_autogates_variant_excludes)})
+            # The tag is added after test_attrs() so that it changes no exec_properties.
+            **(kwargs | attrs | {
+                "env": kwargs.get("env", {}) | all_autogates_except_env(all_autogates_variant_excludes),
+                "tags": attrs["tags"] + ["all-autogates-variant"],
+            })
         )
 
     # GC stress variant: forced full GC at every awaitIo continuation.

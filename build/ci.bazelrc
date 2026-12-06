@@ -79,6 +79,9 @@ test:ci-macOS --strategy=TestRunner=local
 # The sidecar supervisor gives each sidecar a random loopback address on macOS only in CI, where it
 # can use sudo.
 test:ci-macOS --test_env=CI=true
+# The @all-autogates variants are ~27% of macOS test time and still run on every other platform.
+# The list is last-wins, so it restates ci-disable-benchmarks' filters.
+test:ci-macOS --test_tag_filters=-off-by-default,-requires-fuzzilli,-requires-container-engine,-workerd-benchmark,-all-autogates-variant
 
 # Windows CI always runs in the release configuration to prevent breaking the release build.
 build:ci-windows --config=release_windows

@@ -55,15 +55,17 @@ def kj_test(
     if not generate_all_autogates_variant:
         return
 
+    # Tag with no-coverage to reduce coverage CI time. all-autogates-variant is added after
+    # test_attrs() so that it changes no exec_properties.
+    autogates_attrs = test_attrs(tags + ["no-coverage"], size, target_compatible_with)
     _kj_test(
         name = test_name + "@all-autogates",
         binary = binary_name,
         data = data,
         env = {"WORKERD_ALL_AUTOGATES": "1"} | all_autogates_except_env(all_autogates_variant_excludes),
-        # Tag with no-coverage to reduce coverage CI time
         size = size,
         shard_count = shard_count,
-        **test_attrs(tags + ["no-coverage"], size, target_compatible_with)
+        **(autogates_attrs | {"tags": autogates_attrs["tags"] + ["all-autogates-variant"]})
     )
 
 def _kj_test_impl(ctx):
