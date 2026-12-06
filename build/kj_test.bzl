@@ -156,14 +156,14 @@ def kj_test_group(
             size = size,
             **test_attrs(tags + ["no-coverage"], size, None)
         )
-    _kj_test_group_filter_check(
+    _kj_test_group_filter_check_test(
         name = name + "_filter_check",
         binary = binary_name,
         filters = filters,
         **test_attrs(tags, "small", None)
     )
 
-def _kj_test_group_filter_check_impl(ctx):
+def _kj_test_group_filter_check_test_impl(ctx):
     binary = ctx.executable.binary
     lines = ["#!/bin/bash", "set -euo pipefail"]
     lines.append("bin=\"${TEST_SRCDIR}/${TEST_WORKSPACE}/" + binary.short_path + "\"")
@@ -174,8 +174,8 @@ def _kj_test_group_filter_check_impl(ctx):
     ctx.actions.write(script, "\n".join(lines) + "\n", is_executable = True)
     return [DefaultInfo(executable = script, runfiles = ctx.runfiles(files = [binary]).merge(ctx.attr.binary[DefaultInfo].default_runfiles))]
 
-_kj_test_group_filter_check = rule(
-    implementation = _kj_test_group_filter_check_impl,
+_kj_test_group_filter_check_test = rule(
+    implementation = _kj_test_group_filter_check_test_impl,
     test = True,
     attrs = {
         "binary": attr.label(executable = True, cfg = "target"),
