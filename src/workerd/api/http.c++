@@ -3364,3 +3364,5 @@ kj::Maybe<jsg::Ref<Fetcher>> ExtendedFetcher::cloneForSnapshot() const {
 }
 
 }  // namespace workerd::api
+
+// cache-proof: small change
