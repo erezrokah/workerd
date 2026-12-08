@@ -7,7 +7,7 @@ on:
 jobs:
   build-and-test:
     runs-on: macos-26
-    timeout-minutes: 150
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
         with:
@@ -26,6 +26,9 @@ jobs:
           mkdir -p .local && echo "startup --noexperimental_remote_repo_contents_cache" > .local/bazelrc
       - name: Disk
         run: df -h /
+      - name: Start sampler
+        run: |
+          nohup sh -c 'while true; do sleep 300; date; vm_stat | head -8; top -l 1 -o cpu -n 8 -stats pid,command,cpu,mem,state | tail -10; done' > /tmp/b1-sampler.log 2>&1 &
       - name: Cold build (devprod cache, read only)
         run: |
           mkdir -p /tmp/b1
@@ -52,5 +55,6 @@ jobs:
           name: b1-exp-${{ github.ref_name == 'b1-exp/control' && 'control' || 'grouped' }}
           path: |
             /tmp/b1
+            /tmp/b1-sampler.log
             bazel-testlogs/src/workerd/api/**/test.log
           retention-days: 7
