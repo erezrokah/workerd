@@ -14,8 +14,9 @@
 #include <kj/vector.h>
 
 #include <algorithm>
-#include <functional>
+#include <cstring>
 #include <regex>
+#include <utility>
 
 #if !_MSC_VER
 #include <strings.h>
@@ -24,13 +25,76 @@
 namespace workerd::api {
 
 namespace {
+// Finds a multipart delimiter. A delimiter is at most 73 bytes ("\n--" and a boundary of at most
+// 70 characters, RFC 2046), while the parts it separates are often large files, so this scans 32
+// bytes at a time for positions whose first, middle and last bytes match the delimiter, and only
+// compares the whole delimiter there. Clang's vector extensions compile to NEON or SSE/AVX.
+class DelimiterSearcher {
+ public:
+  explicit DelimiterSearcher(kj::ArrayPtr<const char> delimiter): delimiter(delimiter) {}
+
+  std::pair<const char*, const char*> operator()(const char* begin, const char* end) const {
+    auto found = find(begin, end);
+    return {found, found == end ? end : found + delimiter.size()};
+  }
+
+ private:
+  static constexpr size_t WIDTH = 32;
+  using Bytes = uint8_t __attribute__((ext_vector_type(WIDTH)));
+  using Matches = bool __attribute__((ext_vector_type(WIDTH)));
+
+  kj::ArrayPtr<const char> delimiter;
+
+  // Through memcpy rather than a pointer cast: x86 compiles a dereference of a vector pointer to
+  // aligned loads even when the vector type is declared with aligned(1), and those fault on the
+  // unaligned positions this scan reads from.
+  static Bytes load(const char* p) {
+    Bytes bytes;
+    __builtin_memcpy(&bytes, p, sizeof(bytes));
+    return bytes;
+  }
+
+  const char* find(const char* begin, const char* end) const {
+    size_t size = delimiter.size();
+    if (size < 3) {
+      return std::search(begin, end, delimiter.begin(), delimiter.end());
+    }
+    if (static_cast<size_t>(end - begin) < size) return end;
+
+    const char* lastStart = end - size;
+    size_t middle = size / 2;
+    const Bytes first = static_cast<uint8_t>(delimiter[0]);
+    const Bytes mid = static_cast<uint8_t>(delimiter[middle]);
+    const Bytes last = static_cast<uint8_t>(delimiter[size - 1]);
+
+    const char* pos = begin;
+    for (; lastStart - pos >= static_cast<ptrdiff_t>(WIDTH) - 1; pos += WIDTH) {
+      Bytes atFirst = load(pos);
+      Bytes atMid = load(pos + middle);
+      Bytes atLast = load(pos + size - 1);
+      auto candidates = (atFirst == first) & (atMid == mid) & (atLast == last);
+      if (!__builtin_reduce_or(candidates)) continue;
+
+      auto bits = __builtin_bit_cast(uint32_t, __builtin_convertvector(candidates, Matches));
+      while (bits != 0) {
+        const char* candidate = pos + __builtin_ctz(bits);
+        if (memcmp(candidate, delimiter.begin(), size) == 0) return candidate;
+        bits &= bits - 1;
+      }
+    }
+    for (; pos <= lastStart; ++pos) {
+      if (memcmp(pos, delimiter.begin(), size) == 0) return pos;
+    }
+    return end;
+  }
+};
+
 // Like split() in kj/compat/url.c++, but splits at a substring rather than a character.
-template <typename Searcher>
 kj::ArrayPtr<const char> splitAtSubString(
-    kj::ArrayPtr<const char>& text, size_t subStringSize, const Searcher& searcher) {
-  auto iter = std::search(text.begin(), text.end(), searcher);
-  auto result = kj::arrayPtr(text.begin(), iter - text.begin());
-  text = text.slice(kj::min(text.size(), result.end() - text.begin() + subStringSize), text.size());
+    kj::ArrayPtr<const char>& text, const DelimiterSearcher& searcher) {
+  auto [matchBegin, matchEnd] = searcher(text.begin(), text.end());
+  auto result = kj::arrayPtr(text.begin(), matchBegin);
+  text = kj::arrayPtr(matchEnd, text.end());
   return result;
 }
 
@@ -156,13 +220,9 @@ void FormData::parseFormDataImpl(
   // We want to slice off the delimiter's preceding newline for the initial search, because the very
   // first instance does not require one. In every subsequent multipart message, the preceding
   // newline is required.
-  auto initialDelimiter = delimiter.slice(1);
-  auto message = splitAtSubString(rawText, initialDelimiter.size(),
-      std::default_searcher(initialDelimiter.begin(), initialDelimiter.end()));
+  auto message = splitAtSubString(rawText, DelimiterSearcher(delimiter.slice(1)));
 
-  // Built once per body rather than per part, so that the skip table is not rebuilt for every
-  // field of a form with many small fields.
-  const std::boyer_moore_horspool_searcher delimiterSearcher(delimiter.begin(), delimiter.end());
+  const DelimiterSearcher delimiterSearcher(delimiter);
 
   JSG_REQUIRE(rawText.size() > 0, TypeError,
       "No initial boundary string (or you have a truncated message).");
@@ -241,7 +301,7 @@ void FormData::parseFormDataImpl(
 
     kj::Maybe<kj::StringPtr> type = headers.get(kj::HttpHeaderId::CONTENT_TYPE);
 
-    message = splitAtSubString(rawText, delimiter.size(), delimiterSearcher);
+    message = splitAtSubString(rawText, delimiterSearcher);
     JSG_REQUIRE(
         rawText.size() > 0, TypeError, "No subsequent boundary string after multipart message.");
 

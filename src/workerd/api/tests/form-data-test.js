@@ -1007,3 +1007,60 @@ export const formDataPropagatesBodyStreamError = {
     strictEqual(noType.bodyUsed, true);
   },
 };
+
+export const formDataParserFindsDelimiterAtEveryOffset = {
+  async test() {
+    // The parser scans for the delimiter in blocks, so check file sizes and alignments around the
+    // block size, and content that almost contains the delimiter.
+    const boundary = 'delimiter-search-boundary-7c1e';
+    const encoder = new TextEncoder();
+    const nearMisses = encoder.encode(
+      `\r\n--${boundary.slice(0, -1)}X` +
+        `\n--${boundary.slice(0, 15)}` +
+        `x--${boundary}` +
+        `\r\n-${boundary}`
+    );
+    let seed = 1;
+    const nextByte = () => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed & 0xff;
+    };
+
+    for (let size = 0; size <= 100; size++) {
+      for (const pattern of ['random', 'near misses']) {
+        const content = new Uint8Array(size);
+        for (let i = 0; i < size; i++) {
+          content[i] =
+            pattern === 'random'
+              ? nextByte()
+              : nearMisses[i % nearMisses.length];
+        }
+        const head = encoder.encode(
+          `--${boundary}\r\n` +
+            'Content-Disposition: form-data; name="pad"\r\n\r\n' +
+            `${'p'.repeat(size % 37)}\r\n` +
+            `--${boundary}\r\n` +
+            'Content-Disposition: form-data; name="file"; filename="f.bin"\r\n\r\n'
+        );
+        const tail = encoder.encode(`\r\n--${boundary}--\r\n`);
+        const body = new Uint8Array(head.length + size + tail.length);
+        body.set(head);
+        body.set(content, head.length);
+        body.set(tail, head.length + size);
+
+        const form = await new Response(body, {
+          headers: {
+            'content-type': `multipart/form-data; boundary=${boundary}`,
+          },
+        }).formData();
+
+        strictEqual(form.get('pad'), 'p'.repeat(size % 37));
+        deepStrictEqual(
+          new Uint8Array(await form.get('file').arrayBuffer()),
+          content,
+          `file of ${size} bytes, ${pattern}`
+        );
+      }
+    }
+  },
+};
