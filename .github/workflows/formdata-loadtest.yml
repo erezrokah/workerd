@@ -1,0 +1,102 @@
+name: FormData load test
+
+on:
+  push:
+    branches: [bench/formdata-ci]
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: Rounds of the load test
+        default: '10'
+
+permissions:
+  contents: read
+
+jobs:
+  loadtest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    env:
+      BEFORE: 9040157019d30cf1ef2a3c768545170779c419a9
+      ROUNDS: ${{ inputs.rounds || '10' }}
+      BAZEL_FLAGS: --config=benchmark --disk_cache=/mnt/bazel-disk-cache --show_progress_rate_limit=60 --color=no --curses=no
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          show-progress: false
+          fetch-depth: 0
+
+      - name: Use the large disk for Bazel
+        run: |
+          df -h / /mnt
+          sudo mkdir -p /mnt/bazel /mnt/bazel-disk-cache
+          sudo chown -R "$USER" /mnt/bazel /mnt/bazel-disk-cache
+          mkdir -p .local
+          echo "startup --output_user_root=/mnt/bazel --noexperimental_remote_repo_contents_cache" > .local/bazelrc
+          git config core.hooksPath githooks
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq apache2-utils linux-tools-common "linux-tools-$(uname -r)" || sudo apt-get install -yq apache2-utils
+          sudo sysctl -w kernel.perf_event_paranoid=1 kernel.kptr_restrict=0 || true
+          nproc; lscpu | grep -E 'Model name|^CPU\(s\)'
+
+      - name: Restore Bazel disk cache
+        uses: actions/cache/restore@v5
+        with:
+          path: /mnt/bazel-disk-cache
+          key: formdata-loadtest-${{ runner.arch }}-${{ hashFiles('.bazelversion', '.bazelrc', 'MODULE.bazel') }}
+          restore-keys: formdata-loadtest-${{ runner.arch }}-
+
+      - name: Build before (${{ env.BEFORE }})
+        run: |
+          AFTER=$(git rev-parse HEAD)
+          echo "AFTER=$AFTER" >> "$GITHUB_ENV"
+          git diff --stat "$BEFORE" "$AFTER" -- src
+          git checkout "$BEFORE" -- src
+          bazel build $BAZEL_FLAGS //src/workerd/server:workerd
+          mkdir -p "$RUNNER_TEMP/bin"
+          cp bazel-bin/src/workerd/server/workerd "$RUNNER_TEMP/bin/workerd-before"
+
+      - name: Build after
+        run: |
+          git checkout "$AFTER" -- src
+          git status --short -- src
+          bazel build $BAZEL_FLAGS //src/workerd/server:workerd
+          cp bazel-bin/src/workerd/server/workerd "$RUNNER_TEMP/bin/workerd-after"
+          cmp -s "$RUNNER_TEMP/bin/workerd-before" "$RUNNER_TEMP/bin/workerd-after" && { echo "Binaries are identical"; exit 1; } || true
+
+      - name: Save Bazel disk cache
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: /mnt/bazel-disk-cache
+          key: formdata-loadtest-${{ runner.arch }}-${{ hashFiles('.bazelversion', '.bazelrc', 'MODULE.bazel') }}-${{ github.run_id }}
+
+      - name: Load test
+        run: |
+          bazel shutdown
+          bash bench-ci/formdata/run.sh "$ROUNDS" "$RUNNER_TEMP/out" \
+            before="$RUNNER_TEMP/bin/workerd-before" after="$RUNNER_TEMP/bin/workerd-after"
+          { echo '```'; cat "$RUNNER_TEMP/out/summary.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Profile
+        if: always()
+        continue-on-error: true
+        run: |
+          bash bench-ci/formdata/profile.sh "$RUNNER_TEMP/out" \
+            before="$RUNNER_TEMP/bin/workerd-before" after="$RUNNER_TEMP/bin/workerd-after"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: formdata-loadtest
+          path: |
+            ${{ runner.temp }}/out/*.csv
+            ${{ runner.temp }}/out/*.txt
+            ${{ runner.temp }}/out/*.txt.gz
+            ${{ runner.temp }}/out/*.svg
+            ${{ runner.temp }}/out/*.log
