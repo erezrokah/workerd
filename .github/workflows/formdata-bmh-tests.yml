@@ -1,0 +1,66 @@
+name: FormData BMH tests
+
+on:
+  push:
+    branches: [ci/formdata-bmh]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux
+            flags: ''
+            targets: //src/workerd/api/... //src/bench/streams/...
+          - name: linux-asan
+            flags: --config=asan
+            targets: //src/workerd/api/tests/...
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    env:
+      BAZEL_FLAGS: ${{ matrix.flags }} --disk_cache=/mnt/bazel-disk-cache --show_progress_rate_limit=60 --color=no --curses=no
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          show-progress: false
+
+      # The runner's root disk is too small for a cold workerd build.
+      - name: Use the large disk for Bazel
+        run: |
+          sudo mkdir -p /mnt/bazel /mnt/bazel-disk-cache
+          sudo chown -R "$USER" /mnt/bazel /mnt/bazel-disk-cache
+          mkdir -p .local
+          echo "startup --output_user_root=/mnt/bazel --noexperimental_remote_repo_contents_cache" > .local/bazelrc
+          nproc
+
+      - name: Restore Bazel disk cache
+        uses: actions/cache/restore@v5
+        with:
+          path: /mnt/bazel-disk-cache
+          key: formdata-bmh-${{ matrix.name }}-${{ hashFiles('.bazelversion', '.bazelrc', 'MODULE.bazel') }}
+          restore-keys: formdata-bmh-${{ matrix.name }}-
+
+      - name: Test
+        run: bazel test $BAZEL_FLAGS --nocache_test_results --keep_going --test_output=errors ${{ matrix.targets }}
+
+      - name: Save Bazel disk cache
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: /mnt/bazel-disk-cache
+          key: formdata-bmh-${{ matrix.name }}-${{ hashFiles('.bazelversion', '.bazelrc', 'MODULE.bazel') }}-${{ github.run_id }}
+
+      - name: Upload test logs
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: test-logs-${{ matrix.name }}
+          path: bazel-testlogs/**/test.log
+          retention-days: 7
