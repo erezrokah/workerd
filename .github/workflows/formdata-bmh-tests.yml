@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   test:
+    if: github.event_name != 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
@@ -111,7 +112,10 @@ jobs:
           git checkout HEAD -- src
           git log --oneline -1 "$AFTER"
           git diff --stat "$BEFORE" HEAD -- src
-          bazel build $BAZEL_FLAGS //src/workerd/server:workerd //src/bench/streams/body:body-cpp@
+          bazel build $BAZEL_FLAGS //src/workerd/server:workerd
+          # Unlike `bazel build`, this creates the runner script's runfiles tree, which the parse
+          # benchmark reads its modules from.
+          bazel run $BAZEL_FLAGS --script_path="$RUNNER_TEMP/parse.sh" //src/bench/streams/body:body-cpp@
           cp bazel-bin/src/workerd/server/workerd "$RUNNER_TEMP/bin/workerd-after"
           cmp -s "$RUNNER_TEMP/bin/workerd-before" "$RUNNER_TEMP/bin/workerd-after" && { echo "Binaries are identical"; exit 1; } || true
           echo "PARSE=$(cd bazel-bin/src/bench/streams/body && pwd -P)/body-cpp@_wd_bench.sh" >> "$GITHUB_ENV"
