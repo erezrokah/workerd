@@ -64,3 +64,84 @@ jobs:
           name: test-logs-${{ matrix.name }}
           path: bazel-testlogs/**/test.log
           retention-days: 7
+
+  bench:
+    name: bench before/after
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    env:
+      BEFORE: 9040157019d30cf1ef2a3c768545170779c419a9
+      ROUNDS: '10'
+      BAZEL_FLAGS: --config=benchmark --disk_cache=/mnt/bazel-disk-cache --show_progress_rate_limit=60 --color=no --curses=no
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          show-progress: false
+          fetch-depth: 0
+
+      - name: Use the large disk for Bazel
+        run: |
+          sudo mkdir -p /mnt/bazel /mnt/bazel-disk-cache
+          sudo chown -R "$USER" /mnt/bazel /mnt/bazel-disk-cache
+          mkdir -p .local
+          echo "startup --output_user_root=/mnt/bazel --noexperimental_remote_repo_contents_cache" > .local/bazelrc
+          nproc; lscpu | grep -E 'Model name|^CPU\(s\)'
+
+      - name: Restore Bazel disk cache
+        uses: actions/cache/restore@v5
+        with:
+          path: /mnt/bazel-disk-cache
+          key: formdata-bmh-bench-${{ hashFiles('.bazelversion', '.bazelrc', 'MODULE.bazel') }}
+          restore-keys: |
+            formdata-bmh-bench-
+            formdata-loadtest-${{ runner.arch }}-
+
+      - name: Build before (${{ env.BEFORE }})
+        run: |
+          AFTER=$(git log -1 --format=%H -- src/workerd/api/form-data.c++)
+          echo "AFTER=$AFTER" >> "$GITHUB_ENV"
+          git checkout "$BEFORE" -- src
+          git log --oneline -1 "$BEFORE"
+          bazel build $BAZEL_FLAGS //src/workerd/server:workerd
+          mkdir -p "$RUNNER_TEMP/bin"
+          cp bazel-bin/src/workerd/server/workerd "$RUNNER_TEMP/bin/workerd-before"
+
+      - name: Build after
+        run: |
+          git checkout HEAD -- src
+          git log --oneline -1 "$AFTER"
+          git diff --stat "$BEFORE" HEAD -- src
+          bazel build $BAZEL_FLAGS //src/workerd/server:workerd //src/bench/streams/body:body-cpp@
+          cp bazel-bin/src/workerd/server/workerd "$RUNNER_TEMP/bin/workerd-after"
+          cmp -s "$RUNNER_TEMP/bin/workerd-before" "$RUNNER_TEMP/bin/workerd-after" && { echo "Binaries are identical"; exit 1; } || true
+          echo "PARSE=$(cd bazel-bin/src/bench/streams/body && pwd -P)/body-cpp@_wd_bench.sh" >> "$GITHUB_ENV"
+
+      - name: Save Bazel disk cache
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: /mnt/bazel-disk-cache
+          key: formdata-bmh-bench-${{ hashFiles('.bazelversion', '.bazelrc', 'MODULE.bazel') }}-${{ github.run_id }}
+
+      - name: Benchmark, ${{ env.ROUNDS }} alternating rounds
+        run: |
+          bazel shutdown
+          bench-ci/formdata-bmh/run.sh "$RUNNER_TEMP/bin" "$PARSE" "$RUNNER_TEMP/results" "$ROUNDS"
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## FormData boundary search: before ${BEFORE:0:9}, after ${AFTER:0:9}"
+            echo "Medians of $ROUNDS runs per side on one runner, $(nproc) CPUs; ranges are min–max of the per-run medians."
+            python3 bench-ci/formdata-bmh/stats.py "$RUNNER_TEMP/results"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: formdata-bmh-bench
+          path: ${{ runner.temp }}/results
+          retention-days: 14
